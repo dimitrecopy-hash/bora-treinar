@@ -1,0 +1,51 @@
+rules_version = '2';
+// Regras de segurança do Bora Treinar
+// - Cada pessoa só lê e escreve o próprio perfil e os dados privados (peso, calça, calorias).
+// - Treinos e mural do grupo: só quem é membro (ou o dono do grupo) vê.
+// - Cada um só registra treino em seu próprio nome; outros só podem reagir.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function logado() { return request.auth != null; }
+    function eu(uid) { return logado() && request.auth.uid == uid; }
+    function membro(g) { return logado() && exists(/databases/$(db)/documents/grupos/$(g)/membros/$(request.auth.uid)); }
+    function dono(g) { return logado() && get(/databases/$(db)/documents/grupos/$(g)).data.dono == request.auth.uid; }
+
+    match /users/{uid} {
+      allow read, write: if eu(uid);
+      match /{resto=**} {
+        allow read, write: if eu(uid);
+      }
+    }
+
+    match /codigos/{codigo} {
+      allow get: if logado();
+      allow create: if logado() && request.resource.data.dono == request.auth.uid;
+      allow update, delete: if logado() && resource.data.dono == request.auth.uid;
+    }
+
+    match /grupos/{g} {
+      allow get: if logado();
+      allow create: if logado() && request.resource.data.dono == request.auth.uid;
+      allow update, delete: if dono(g);
+
+      match /membros/{uid} {
+        allow read: if membro(g) || dono(g);
+        allow create, update: if eu(uid);
+        allow delete: if eu(uid) || dono(g);
+      }
+
+      match /treinos/{t} {
+        allow read: if membro(g) || dono(g);
+        allow create: if membro(g)
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.min is int && request.resource.data.min > 0 && request.resource.data.min <= 240
+          && request.resource.data.xp is int && request.resource.data.xp >= 0 && request.resource.data.xp <= 600;
+        allow update: if membro(g) && (
+          resource.data.uid == request.auth.uid ||
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reacoes'])
+        );
+        allow delete: if (logado() && resource.data.uid == request.auth.uid) || dono(g);
+      }
+    }
+  }
+}
