@@ -1,0 +1,610 @@
+// =====================================================================
+// BORA TREINAR — o comportamento do app
+// Ciclo de sempre: o dado muda no banco → o app recebe → redesenha a tela.
+// =====================================================================
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import {
+  getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
+  createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, deleteUser, reauthenticateWithPopup
+} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import {
+  initializeFirestore, persistentLocalCache, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where,
+  onSnapshot, getDocs, writeBatch, increment, serverTimestamp, deleteField
+} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { firebaseConfig } from './firebase-config.js';
+import { monstro } from './chefoes.js';
+import {
+  ATIVS, INT, HUMOR, CORES, partes, hoje, somaDias, semanaDe, faltamDias, chefaoDa, vidaDo, vidaExtra,
+  calcXp, kcalDe, nivelDe, provocacao
+} from './jogo.js';
+
+// Chave pública das notificações (a privada fica só no GitHub, como segredo).
+const VAPID_PUBLICA = 'BN30F1baZS1IErExS50oYQ52LY_WPiJ4JPa3dm4X3G_dhjvScWb5FB4S-pprNt7wLbHzmIBXLq-dJDsUGrjDWgw';
+const LINK_APP = 'https://dimitrecopy-hash.github.io/bora-treinar/';
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+auth.languageCode = 'pt';
+let db;
+try { db = initializeFirestore(app, { localCache: persistentLocalCache() }); } catch (e) { db = initializeFirestore(app, {}); }
+
+// ---------- utilidades ----------
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fotoOk = f => typeof f === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(f) ? f : '';
+const corDe = uid => CORES[[...uid].reduce((s, ch) => s + ch.charCodeAt(0), 0) % CORES.length];
+function aviso(txt) { const t = $('toast'); t.textContent = txt; t.classList.add('on'); clearTimeout(aviso.t); aviso.t = setTimeout(() => t.classList.remove('on'), 3200); }
+function confirmar(tit, txt, rotulo = 'Confirmar') {
+  return new Promise(ok => {
+    $('confTit').textContent = tit; $('confTxt').textContent = txt; $('confSim').textContent = rotulo;
+    const c = $('confirma'); c.classList.add('on'); c.setAttribute('aria-hidden', 'false');
+    const fim = v => { c.classList.remove('on'); c.setAttribute('aria-hidden', 'true'); $('confSim').onclick = $('confNao').onclick = null; ok(v); };
+    $('confSim').onclick = () => fim(true); $('confNao').onclick = () => fim(false);
+  });
+}
+
+// ---------- estado (a "memória" do app enquanto está aberto) ----------
+const S = {
+  user: null, perfil: null, grupo: null, membros: {}, treinos: [], medidas: { pesagens: [], calcas: [] },
+  sel: { ativ: 'muscu', min: 30, int: 'media' }, tela: 'carregando', ouvintes: [], salvando: false
+};
+const desligar = () => { S.ouvintes.forEach(f => f()); S.ouvintes = []; };
+
+// ---------- navegação entre telas ----------
+const TELAS_JOGO = ['inicio', 'registrar', 'mural', 'grupo', 'perfil'];
+function ir(tela, semHistorico) {
+  if (tela === 'registrar' && !souJogador()) tela = 'inicio';
+  S.tela = tela;
+  document.querySelectorAll('.tela').forEach(s => s.classList.toggle('on', s.id === 't-' + tela));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.ir === tela));
+  $('nav').classList.toggle('off', !TELAS_JOGO.includes(tela));
+  if (!semHistorico && TELAS_JOGO.includes(tela)) history.pushState({ tela }, '', '#' + tela);
+  desenhar();
+  window.scrollTo(0, 0);
+}
+window.addEventListener('popstate', e => { if (e.state?.tela && S.grupo) ir(e.state.tela, true); });
+
+// ---------- cálculos derivados do estado ----------
+const souJogador = () => !!(S.user && S.membros[S.user.uid]);
+const souDono = () => !!(S.user && S.grupo && S.grupo.dono === S.user.uid);
+function estadoSemana() {
+  const dia = hoje(), semana = semanaDe(dia);
+  const { n, c, temporada } = chefaoDa(S.grupo?.inicio || dia, semana);
+  const treinosSemana = S.treinos.filter(t => t.semana === semana);
+  const jogadores = Object.keys(S.membros).length;
+  const vidaBase = vidaDo(jogadores, n);
+  const extra = vidaExtra(c, vidaBase, treinosSemana, semana, dia);
+  const vida = vidaBase + extra;
+  const dano = treinosSemana.reduce((s, t) => s + (t.xp || 0), 0);
+  const porPessoa = {};
+  treinosSemana.forEach(t => { porPessoa[t.uid] = (porPessoa[t.uid] || 0) + (t.xp || 0); });
+  return { dia, semana, n, c, temporada, treinosSemana, vida, extra, dano, frac: Math.min(1, dano / vida), porPessoa };
+}
+// Curativos: um por treino da semana (até 6). Na segunda o chefão está inteiro.
+const curativosDe = st => Math.min(6, st.treinosSemana.length);
+function corrente() {
+  const jog = Math.max(1, Object.keys(S.membros).length), precisa = Math.ceil(jog / 2), dia = hoje();
+  const porDia = {}; S.treinos.forEach(t => { (porDia[t.dia] ||= new Set()).add(t.uid); });
+  const ok = d => (porDia[d]?.size || 0) >= precisa;
+  const ult7 = Array.from({ length: 7 }, (_, i) => ok(somaDias(dia, i - 6)));
+  let n = 0, d = ok(dia) ? dia : somaDias(dia, -1);
+  while (ok(d) && n < 14) { n++; d = somaDias(d, -1); }
+  return { n, ult7 };
+}
+
+// ---------- avatar com foto e adesivo de ânimo ----------
+function avatar(m, tam = '') {
+  const f = fotoOk(m?.foto), humor = m?.humorDia === hoje() ? m.humor : '';
+  const fundo = f ? `background-image:url(${f})` : `background:${m?.cor || '#999'}`;
+  return `<div class="av ${tam}" style="${fundo}">${f ? '' : esc((m?.nome || '?')[0])}${humor ? `<span class="st">${esc(humor)}</span>` : ''}</div>`;
+}
+
+// =====================================================================
+// DESENHAR (cada tela)
+// =====================================================================
+function desenhar() {
+  const eu = S.user && S.membros[S.user.uid];
+  $('eu').innerHTML = S.perfil && S.grupo ? `<span>${esc(S.perfil.nome)}${eu ? ' · nível ' + nivelDe(eu.xpTotal) : ''}</span>` + avatar(eu || { ...S.perfil, cor: corDe(S.user.uid) }, 'p') : '';
+  $('navMais').style.visibility = souJogador() ? '' : 'hidden';
+  ({ inicio: desenharInicio, registrar: desenharRegistrar, mural: desenharMural, grupo: desenharGrupo, perfil: desenharPerfil, cadastro: desenharCadastro })[S.tela]?.();
+}
+
+function desenharInicio() {
+  if (!S.grupo) return;
+  const st = estadoSemana(), resta = Math.max(0, st.vida - st.dano), eu = S.membros[S.user.uid];
+  $('blocoHumor').classList.toggle('oculto', !eu);
+  $('btnRegistrar').classList.toggle('oculto', !eu);
+  $('avisoDono').classList.toggle('oculto', !!eu);
+  if (eu) $('humor').innerHTML = HUMOR.map(h => `<button data-h="${h[0]}" class="${eu.humorDia === st.dia && eu.humor === h[0] ? 'on' : ''}"><span>${h[0]}</span>${h[1]}</button>`).join('');
+  $('bossNome').textContent = st.c.nome + (st.temporada > 1 ? ` · temporada ${st.temporada}` : '');
+  $('bossPoder').textContent = st.n < 2 ? 'Semana de aquecimento: chefão 40% mais fraco' + (st.c.id !== 'preguica' ? ' · ' + st.c.poder : '') : st.c.poder;
+  if (st.extra) $('bossPoder').textContent += ` · as desculpas devolveram ${st.extra} de vida`;
+  $('bossMini').innerHTML = monstro(st.frac, false, curativosDe(st), st.c);
+  $('vida').style.width = (resta / st.vida * 100) + '%';
+  $('vidaTxt').textContent = resta ? `Vida: ${resta} de ${st.vida}` : 'DERROTADO! “' + st.c.derrota.replace(/\{o\}/g, S.perfil?.gen || 'a') + '”';
+  const f = faltamDias(st.dia); $('faltam').textContent = f === 0 ? 'último dia!' : f === 1 ? 'falta 1 dia' : `faltam ${f} dias`;
+  const lista = Object.entries(S.membros);
+  $('fatias').innerHTML = lista.map(([uid, m]) => `<i style="width:${(st.porPessoa[uid] || 0) / st.vida * 100}%;background:${m.cor}"></i>`).join('');
+  $('leg').innerHTML = lista.map(([uid, m]) => `<span style="--c:${m.cor}">${esc(m.nome)} ${m.humorDia === st.dia ? esc(m.humor || '') : ''} ${Math.round((st.porPessoa[uid] || 0) / st.vida * 100)}%</span>`).join('') || '<span>Ninguém no grupo ainda. Convide pelo código na aba Grupo.</span>';
+  const cr = corrente();
+  $('corrN').textContent = cr.n;
+  $('corr').innerHTML = cr.ult7.map(c => `<i class="${c ? 'ok' : ''}"></i>`).join('');
+  $('meuXp').textContent = eu ? (st.porPessoa[S.user.uid] || 0) : st.dano;
+  $('meuXpTxt').textContent = eu ? 'seu XP na semana' : 'dano do grupo na semana';
+}
+
+function ctxXp() {
+  const st = estadoSemana(), eu = S.membros[S.user.uid] || {};
+  const passada = somaDias(st.semana, -7);
+  const ativsPassada = new Set(S.treinos.filter(t => t.uid === S.user.uid && t.semana === passada).map(t => t.ativ));
+  return { c: st.c, hora: partes().hora, ultimoTreino: eu.ultimoTreino || null, diaHoje: st.dia, ativsSemanaPassada: ativsPassada };
+}
+function desenharRegistrar() {
+  const s = S.sel;
+  $('ativs').innerHTML = ATIVS.map(a => `<button class="ativ ${a.id === s.ativ ? 'on' : ''}" data-a="${a.id}">${a.nome}</button>`).join('');
+  $('tempo').textContent = s.min + ' min';
+  document.querySelectorAll('#intens button').forEach(b => b.classList.toggle('on', b.dataset.i === s.int));
+  const r = calcXp(s.ativ, s.min, s.int, ctxXp());
+  $('pXp').textContent = '+' + r.xp;
+  $('pKcal').textContent = '≈ ' + kcalDe(s.ativ, s.min, s.int, S.perfil?.peso, S.perfil?.idade);
+  $('pBonus').textContent = r.bonus.join(' · ');
+}
+
+function quando(t) {
+  const ms = t.criadoEm?.toMillis ? t.criadoEm.toMillis() : Date.now();
+  const p = partes(new Date(ms)), d = hoje();
+  const h = `${p.hora}h${String(p.minuto).padStart(2, '0')}`;
+  return p.dia === d ? 'hoje, ' + h : p.dia === somaDias(d, -1) ? 'ontem, ' + h : p.dia.split('-').reverse().slice(0, 2).join('/') + ', ' + h;
+}
+function desenharMural() {
+  const lista = [...S.treinos].sort((a, b) => (b.criadoEm?.toMillis?.() || Date.now()) - (a.criadoEm?.toMillis?.() || Date.now())).slice(0, 40);
+  $('mural').innerHTML = lista.length ? lista.map(t => {
+    const m = S.membros[t.uid] || { nome: t.nome, cor: '#999' };
+    const ativ = (ATIVS.find(a => a.id === t.ativ) || { nome: 'treino' }).nome.toLowerCase();
+    const rs = t.reacoes || {}, minha = rs[S.user.uid];
+    const cont = e => Object.values(rs).filter(x => x === e).length;
+    return `<div class="post">${avatar(m)}<div>
+      <p><b>${esc(m.nome)}</b> fez ${t.min} min de ${esc(ativ)} (${INT[t.int]?.nome || ''}) · −${t.xp} de vida</p><small>${quando(t)}</small>
+      <div class="reac">${['👏', '💪', '🔥'].map(e => `<button data-m="${esc(t.id)}" data-e="${e}" class="${minha === e ? 'on' : ''}" ${t.uid === S.user.uid ? 'disabled' : ''}>${e} ${cont(e)}</button>`).join('')}</div>
+    </div></div>`;
+  }).join('') : '<p class="vazio">Nenhum treino nos últimos 14 dias. O primeiro a treinar inaugura o mural!</p>';
+}
+
+function destaques(st) {
+  const ent = Object.entries(S.membros); if (!ent.length) return [];
+  const passada = somaDias(st.semana, -7), r = [];
+  const cont = uid => st.treinosSemana.filter(t => t.uid === uid).length;
+  const top = ent.map(([u, m]) => [m, cont(u)]).sort((a, b) => b[1] - a[1])[0];
+  if (top[1] > 0) r.push(['Mais constante', `${top[0].nome} · ${top[1]} treino${top[1] > 1 ? 's' : ''}`]);
+  const xpPassada = u => S.treinos.filter(t => t.uid === u && t.semana === passada).reduce((s, t) => s + t.xp, 0);
+  const evo = ent.map(([u, m]) => [m, (st.porPessoa[u] || 0) - xpPassada(u)]).sort((a, b) => b[1] - a[1])[0];
+  if (evo[1] > 0) r.push(['Maior evolução', `${evo[0].nome} · +${evo[1]} XP vs semana passada`]);
+  const animou = {}; st.treinosSemana.forEach(t => Object.keys(t.reacoes || {}).forEach(u => { animou[u] = (animou[u] || 0) + 1; }));
+  const an = Object.entries(animou).filter(([u]) => S.membros[u]).sort((a, b) => b[1] - a[1])[0];
+  if (an) r.push(['Quem mais animou', `${S.membros[an[0]].nome} · ${an[1]} reações`]);
+  return r;
+}
+function desenharGrupo() {
+  if (!S.grupo) return;
+  const st = estadoSemana(), ent = Object.entries(S.membros);
+  $('grupoNome').textContent = 'Grupo ' + S.grupo.nome;
+  $('grupoSub').textContent = `${ent.length} participante${ent.length === 1 ? '' : 's'} · sem limite de participantes`;
+  $('membros').innerHTML = ent.sort((a, b) => (st.porPessoa[b[0]] || 0) - (st.porPessoa[a[0]] || 0)).map(([u, m]) => {
+    const n = st.treinosSemana.filter(t => t.uid === u).length;
+    return `<div class="membro">${avatar(m)}<div class="t"><b>${esc(m.nome)}</b><br><small>${n} treino${n === 1 ? '' : 's'} na semana · nível ${nivelDe(m.xpTotal)}</small></div><b>${st.porPessoa[u] || 0} XP</b></div>`;
+  }).join('') || '<p class="vazio">Ainda ninguém. Mande o código abaixo.</p>';
+  const d = destaques(st);
+  $('dest').innerHTML = d.length ? d.map(x => `<div><b>${x[0]}</b><span>${esc(x[1])}</span></div>`).join('') : '<p class="vazio">Os destaques aparecem depois dos primeiros treinos da semana.</p>';
+  $('codigo').textContent = S.grupo.codigo;
+  $('linkApp').textContent = LINK_APP;
+}
+
+function desenharPerfil() {
+  const eu = S.membros[S.user.uid];
+  $('blocoMedidas').classList.toggle('oculto', !eu);
+  if (eu) { desenharGrafico(); desenharCalcas(); }
+  const st = estadoSemana();
+  const kcal = st.treinosSemana.filter(t => t.uid === S.user.uid).reduce((s, t) => s + kcalDe(t.ativ, t.min, t.int, S.perfil?.peso, S.perfil?.idade), 0);
+  $('kcalSemana').textContent = S.perfil?.peso ? `≈ ${kcal} kcal gastas em treinos nesta semana (estimativa, pode variar 20 a 30%).` : 'Informe seu peso em "Editar perfil" para ver a estimativa de calorias.';
+  document.querySelectorAll('#cena button').forEach(b => b.classList.toggle('on', b.dataset.c === (S.perfil?.cena || 'auto')));
+  const p = S.perfil?.push;
+  $('pushOn').checked = !!p?.ativo;
+  $('pushHora').value = p?.hora || '18:30';
+  $('pushInfo').textContent = !('Notification' in window) || !('PushManager' in window)
+    ? 'Este navegador não recebe notificações. No Android, abra pelo Chrome e instale o app.'
+    : Notification.permission === 'denied' ? 'As notificações estão bloqueadas para este site nas configurações do celular.'
+    : p?.ativo ? 'O chefão vai aparecer por volta desse horário nos dias em que você ainda não treinou. Pode atrasar alguns minutos.' : '';
+}
+function desenharGrafico() {
+  const s = $('graf'), W = s.clientWidth, H = s.clientHeight;
+  if (!W) return;
+  const pes = S.medidas.pesagens.slice(-8).map(p => p.kg);
+  if (pes.length < 2) { s.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" font-size="14" fill="var(--muted)" font-family="Inter">${pes.length ? 'Primeira pesagem registrada. A linha aparece na próxima.' : 'Registre sua primeira pesagem abaixo.'}</text>`; return; }
+  const tend = pes.map((_, i) => { const a = pes.slice(Math.max(0, i - 3), i + 1); return a.reduce((x, y) => x + y, 0) / a.length; });
+  const min = Math.min(...pes) - .5, max = Math.max(...pes) + .5, pad = 22;
+  const x = i => pad + i * (W - pad * 2) / (pes.length - 1), y = v => pad + (max - v) * (H - pad * 2) / (max - min);
+  const dif = tend[tend.length - 1] - tend[Math.max(0, tend.length - 4)];
+  const seta = dif < -0.3 ? ['↘ descendo', 'var(--ok)'] : dif > 0.3 ? ['↗ subindo', 'var(--muted)'] : ['→ estável', 'var(--muted)'];
+  s.innerHTML = pes.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="var(--muted)" opacity=".45"/>`).join('') +
+    `<polyline points="${tend.map((v, i) => x(i) + ',' + y(v)).join(' ')}" fill="none" stroke="var(--ok)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<text x="${pad}" y="16" font-size="13" fill="var(--muted)" font-family="Inter">${pes.length} semanas</text>` +
+    `<text x="${W - pad}" y="16" font-size="13" text-anchor="end" fill="${seta[1]}" font-family="Inter" font-weight="600">tendência ${seta[0]}</text>`;
+}
+new ResizeObserver(desenharGrafico).observe($('graf'));
+const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+function desenharCalcas() {
+  const cs = S.medidas.calcas.slice(-6);
+  $('calcas').innerHTML = cs.length ? cs.map((c, i) => (i ? '<i>›</i>' : '') +
+    `<div class="${i && c.n < cs[i - 1].n ? 'novo' : ''}"><b>${c.n}</b><small>${MES[+c.m.slice(5) - 1]}</small></div>`).join('') : '<p class="mini">Nenhuma numeração ainda.</p>';
+  const atual = cs.length ? cs[cs.length - 1].n : 42;
+  $('calca').innerHTML = Array.from({ length: 14 }, (_, i) => 34 + i * 2).map(n => `<option ${n === atual ? 'selected' : ''}>${n}</option>`).join('');
+}
+
+function desenharCadastro() {
+  const p = S.perfil || {};
+  $('cTitulo').textContent = S.perfil ? 'Editar perfil' : 'Crie seu perfil';
+  if (!$('cNome').value) $('cNome').value = p.nome || S.user?.displayName?.split(' ')[0] || '';
+  if (!$('cIdade').value && p.idade) $('cIdade').value = p.idade;
+  if (!$('cPeso').value && p.peso) $('cPeso').value = p.peso;
+  if (!S.fotoNova) $('fotoPrev').outerHTML = avatar({ ...p, cor: corDe(S.user.uid), humorDia: '' }, 'g').replace('class="av g"', 'class="av g" id="fotoPrev"');
+  S.gen = S.gen || p.gen || 'a';
+  document.querySelectorAll('#gen button').forEach(b => b.classList.toggle('on', b.dataset.g === S.gen));
+  $('cOkL').classList.toggle('oculto', !!S.perfil);
+  $('salvarPerfil').textContent = S.perfil ? 'Salvar' : 'Continuar';
+}
+
+// =====================================================================
+// LOGIN
+// =====================================================================
+let modoCriar = false;
+$('lTroca').onclick = () => {
+  modoCriar = !modoCriar;
+  $('lBotao').textContent = modoCriar ? 'Criar conta' : 'Entrar';
+  $('lTroca').textContent = modoCriar ? 'Já tenho conta: entrar' : 'Não tenho conta: criar agora';
+  $('lSenha').autocomplete = modoCriar ? 'new-password' : 'current-password';
+};
+const ERROS = {
+  'auth/invalid-credential': 'E-mail ou senha não conferem.', 'auth/wrong-password': 'Senha errada.',
+  'auth/user-not-found': 'Não achei conta com esse e-mail. Toque em "criar agora".', 'auth/email-already-in-use': 'Esse e-mail já tem conta. Toque em "Já tenho conta".',
+  'auth/weak-password': 'A senha precisa ter pelo menos 6 caracteres.', 'auth/invalid-email': 'Esse e-mail não parece válido.',
+  'auth/too-many-requests': 'Muitas tentativas. Espere um pouco e tente de novo.', 'auth/network-request-failed': 'Sem internet no momento.'
+};
+const erroTxt = e => ERROS[e?.code] || 'Algo deu errado. Tente de novo.';
+$('formEmail').onsubmit = async e => {
+  e.preventDefault(); $('lErro').textContent = '';
+  const em = $('lEmail').value.trim(), se = $('lSenha').value;
+  try { modoCriar ? await createUserWithEmailAndPassword(auth, em, se) : await signInWithEmailAndPassword(auth, em, se); }
+  catch (err) { $('lErro').textContent = erroTxt(err); }
+};
+$('lEsqueci').onclick = async () => {
+  const em = $('lEmail').value.trim();
+  if (!em) { $('lErro').textContent = 'Digite seu e-mail acima e toque de novo em "Esqueci a senha".'; return; }
+  try { await sendPasswordResetEmail(auth, em); $('lErro').textContent = 'Se houver conta com esse e-mail, chegou um link para criar senha nova.'; }
+  catch (err) { $('lErro').textContent = erroTxt(err); }
+};
+$('entrarGoogle').onclick = async () => {
+  $('lErro').textContent = '';
+  const prov = new GoogleAuthProvider(); prov.setCustomParameters({ prompt: 'select_account' });
+  try { await signInWithPopup(auth, prov); }
+  catch (err) {
+    if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment'].includes(err.code)) return signInWithRedirect(auth, prov);
+    if (err.code !== 'auth/popup-closed-by-user' && err.code !== 'auth/cancelled-popup-request') $('lErro').textContent = erroTxt(err);
+  }
+};
+getRedirectResult(auth).catch(err => { $('lErro').textContent = erroTxt(err); });
+
+// =====================================================================
+// QUANDO ALGUÉM ENTRA OU SAI
+// =====================================================================
+onAuthStateChanged(auth, user => {
+  desligar(); S.user = user; S.perfil = null; S.grupo = null; S.membros = {}; S.treinos = [];
+  if (!user) { $('eu').innerHTML = ''; return ir('entrar'); }
+  $('msgCarregando').textContent = 'Abrindo o seu perfil…'; ir('carregando');
+  // Ouve o próprio perfil: quando ele muda, o app se reorganiza.
+  S.ouvintes.push(onSnapshot(doc(db, 'users', user.uid), snap => {
+    const antes = S.perfil?.grupoId;
+    S.perfil = snap.exists() ? snap.data() : null;
+    if (!S.perfil) return ir('cadastro');
+    if (!S.perfil.grupoId) return ir('semgrupo');
+    if (antes !== S.perfil.grupoId) ligarGrupo(S.perfil.grupoId); else desenhar();
+  }, erroBanco));
+  S.ouvintes.push(onSnapshot(doc(db, 'users', user.uid, 'privado', 'medidas'), snap => {
+    S.medidas = { pesagens: [], calcas: [], ...(snap.exists() ? snap.data() : {}) };
+    if (S.tela === 'perfil') desenhar();
+  }, erroBanco));
+});
+function erroBanco(e) { console.error(e); aviso(e.code === 'permission-denied' ? 'Sem permissão para ver isso. Saia e entre de novo.' : 'Problema de conexão. Tentando de novo…'); }
+
+let ouvintesGrupo = [];
+function ligarGrupo(gid) {
+  ouvintesGrupo.forEach(f => f()); ouvintesGrupo = [];
+  let prontos = 0; const pronto = () => { if (++prontos === 3 && !TELAS_JOGO.includes(S.tela)) ir(location.hash.slice(1) && TELAS_JOGO.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'inicio'); else desenhar(); };
+  ouvintesGrupo.push(onSnapshot(doc(db, 'grupos', gid), snap => {
+    if (!snap.exists()) { aviso('Esse grupo não existe mais.'); updateDoc(doc(db, 'users', S.user.uid), { grupoId: deleteField() }); return; }
+    S.grupo = { id: gid, ...snap.data() }; pronto();
+  }, erroBanco));
+  ouvintesGrupo.push(onSnapshot(collection(db, 'grupos', gid, 'membros'), snap => {
+    S.membros = {}; snap.forEach(d => { S.membros[d.id] = d.data(); }); pronto();
+  }, erroBanco));
+  // Treinos dos últimos 14 dias: servem para o chefão, a corrente, o mural e os destaques.
+  ouvintesGrupo.push(onSnapshot(query(collection(db, 'grupos', gid, 'treinos'), where('dia', '>=', somaDias(hoje(), -14))), snap => {
+    S.treinos = snap.docs.map(d => ({ id: d.id, ...d.data() })); pronto();
+  }, erroBanco));
+  S.ouvintes.push(() => { ouvintesGrupo.forEach(f => f()); ouvintesGrupo = []; });
+}
+
+// =====================================================================
+// CADASTRO E PERFIL
+// =====================================================================
+$('fotoIn').addEventListener('change', e => {
+  const arq = e.target.files[0]; if (!arq) return;
+  const img = new Image(), url = URL.createObjectURL(arq);
+  img.onload = () => {
+    const c = document.createElement('canvas'), L = 160, lado = Math.min(img.width, img.height);
+    c.width = c.height = L;
+    c.getContext('2d').drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, L, L);
+    S.fotoNova = c.toDataURL('image/jpeg', .8); URL.revokeObjectURL(url);
+    $('fotoPrev').outerHTML = avatar({ foto: S.fotoNova }, 'g').replace('class="av g"', 'class="av g" id="fotoPrev"');
+  };
+  img.onerror = () => aviso('Não consegui abrir essa imagem.');
+  img.src = url;
+});
+$('salvarPerfil').onclick = async () => {
+  const nome = $('cNome').value.trim(), idade = +$('cIdade').value || null;
+  const pesoTxt = String($('cPeso').value).replace(',', '.'), peso = pesoTxt ? +pesoTxt : null;
+  $('cErro').textContent = '';
+  if (!nome) return ($('cErro').textContent = 'Escreva seu nome.');
+  if (idade !== null && (idade < 18 || idade > 100)) return ($('cErro').textContent = 'O app é para maiores de 18 anos.');
+  if (peso !== null && !(peso > 25 && peso < 400)) return ($('cErro').textContent = 'Confira o peso (em kg).');
+  if (!S.perfil && !$('cOk').checked) return ($('cErro').textContent = 'Para continuar, marque a caixa de concordância.');
+  const dados = { nome, gen: S.gen || 'a', idade, peso };
+  if (S.fotoNova) dados.foto = S.fotoNova;
+  try {
+    const b = writeBatch(db);
+    if (S.perfil) b.update(doc(db, 'users', S.user.uid), dados);
+    else b.set(doc(db, 'users', S.user.uid), { ...dados, foto: S.fotoNova || '', consentiuEm: serverTimestamp(), criadoEm: serverTimestamp(), cena: 'auto' });
+    if (S.perfil && S.membros[S.user.uid]) b.update(doc(db, 'grupos', S.perfil.grupoId, 'membros', S.user.uid), { nome, gen: dados.gen, ...(S.fotoNova ? { foto: S.fotoNova } : {}) });
+    await b.commit();
+    S.fotoNova = null;
+    if (S.perfil?.grupoId) { aviso('Perfil salvo ✔'); ir('perfil'); }
+  } catch (e) { console.error(e); $('cErro').textContent = 'Não consegui salvar. Confira a internet.'; }
+};
+
+// ---------- entrar num grupo ou criar ----------
+const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const novoCodigo = () => Array.from({ length: 7 }, (_, i) => i === 3 ? '-' : LETRAS[Math.floor(Math.random() * LETRAS.length)]).join('');
+function membroNovo() {
+  return { nome: S.perfil.nome, gen: S.perfil.gen || 'a', foto: S.perfil.foto || '', cor: corDe(S.user.uid), humor: '', humorDia: '', xpTotal: 0, ultimoTreino: null, entrouEm: serverTimestamp() };
+}
+$('entrarGrupo').onclick = async () => {
+  const cod = $('gCodigo').value.trim().toUpperCase().replace(/\s/g, '');
+  $('gErro').textContent = '';
+  if (!/^[A-Z0-9]{3}-?[A-Z0-9]{3}$/.test(cod)) return ($('gErro').textContent = 'O código tem 6 letras/números, como FAM-7K2.');
+  const codigo = cod.includes('-') ? cod : cod.slice(0, 3) + '-' + cod.slice(3);
+  try {
+    const c = await getDoc(doc(db, 'codigos', codigo));
+    if (!c.exists()) return ($('gErro').textContent = 'Não achei grupo com esse código. Confira com quem te convidou.');
+    const gid = c.data().grupoId;
+    await setDoc(doc(db, 'grupos', gid, 'membros', S.user.uid), membroNovo());
+    await updateDoc(doc(db, 'users', S.user.uid), { grupoId: gid });
+    aviso('Bem-vind' + (S.perfil.gen || 'a') + ' ao grupo! 💪');
+  } catch (e) { console.error(e); $('gErro').textContent = 'Não consegui entrar. Confira a internet.'; }
+};
+$('criarGrupo').onclick = async () => {
+  const nome = $('gNome').value.trim() || 'Família';
+  try {
+    let codigo = novoCodigo();
+    for (let i = 0; i < 5 && (await getDoc(doc(db, 'codigos', codigo))).exists(); i++) codigo = novoCodigo();
+    const gref = doc(collection(db, 'grupos'));
+    const b = writeBatch(db);
+    b.set(gref, { nome, dono: S.user.uid, codigo, inicio: hoje(), criadoEm: serverTimestamp() });
+    b.set(doc(db, 'codigos', codigo), { grupoId: gref.id, dono: S.user.uid });
+    await b.commit();
+    if ($('gJoga').checked) await setDoc(doc(db, 'grupos', gref.id, 'membros', S.user.uid), membroNovo());
+    await updateDoc(doc(db, 'users', S.user.uid), { grupoId: gref.id });
+    aviso(`Grupo criado! Código: ${codigo}`);
+  } catch (e) { console.error(e); $('gErro').textContent = 'Não consegui criar o grupo. Confira a internet.'; }
+};
+
+// =====================================================================
+// REGISTRAR TREINO + A PANCADA
+// =====================================================================
+async function salvarTreino() {
+  if (S.salvando) return; S.salvando = true; $('salvar').disabled = true;
+  const s = S.sel, st = estadoSemana(), r = calcXp(s.ativ, s.min, s.int, ctxXp());
+  const jaHoje = S.treinos.some(t => t.uid === S.user.uid && t.dia === st.dia);
+  const cena = S.perfil.cena || 'auto';
+  const completa = cena === 'completa' || (cena === 'auto' && (s.int === 'puxada' || r.xp >= 60 || !jaHoje));
+  try {
+    const b = writeBatch(db);
+    b.set(doc(collection(db, 'grupos', S.grupo.id, 'treinos')), {
+      uid: S.user.uid, nome: S.perfil.nome, ativ: s.ativ, min: s.min, int: s.int, xp: r.xp, bonus: r.bonus,
+      dia: st.dia, semana: st.semana, reacoes: {}, criadoEm: serverTimestamp()
+    });
+    b.update(doc(db, 'grupos', S.grupo.id, 'membros', S.user.uid), { ultimoTreino: st.dia, xpTotal: increment(r.xp) });
+    const pc = b.commit(); // grava; o celular mostra na hora mesmo sem internet e sincroniza depois
+    ir('inicio');
+    completa ? pancada(r.xp, st) : pancadaCurta(r.xp);
+    await pc;
+  } catch (e) { console.error(e); aviso('Não consegui salvar o treino. Tente de novo.'); }
+  finally { S.salvando = false; $('salvar').disabled = false; }
+}
+
+let audio;
+function somPorrada() {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const t = audio.currentTime;
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(40, t + .25);
+    g.gain.setValueAtTime(1, t); g.gain.exponentialRampToValueAtTime(.001, t + .3);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .32);
+    const len = audio.sampleRate * .15, buf = audio.createBuffer(1, len, audio.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2;
+    const ru = audio.createBufferSource(), f = audio.createBiquadFilter(), g2 = audio.createGain();
+    ru.buffer = buf; f.type = 'lowpass'; f.frequency.value = 1800; g2.gain.value = .9;
+    ru.connect(f).connect(g2).connect(audio.destination); ru.start(t);
+    const ta = audio.createBufferSource(), fa = audio.createBiquadFilter(), ga = audio.createGain();
+    ta.buffer = buf; fa.type = 'highpass'; fa.frequency.value = 2500; ga.gain.value = .5;
+    ta.connect(fa).connect(ga).connect(audio.destination); ta.start(t);
+    const pi = audio.createOscillator(), gp = audio.createGain();
+    pi.type = 'triangle'; pi.frequency.setValueAtTime(1400, t + .18); pi.frequency.linearRampToValueAtTime(2100, t + .3);
+    pi.frequency.linearRampToValueAtTime(1400, t + .42); pi.frequency.linearRampToValueAtTime(2100, t + .54);
+    gp.gain.setValueAtTime(0, t); gp.gain.setValueAtTime(.12, t + .18); gp.gain.linearRampToValueAtTime(0, t + .6);
+    pi.connect(gp).connect(audio.destination); pi.start(t + .18); pi.stop(t + .62);
+  } catch (e) { }
+  try { navigator.vibrate && navigator.vibrate([90, 40, 60]); } catch (e) { }
+}
+let fecharRingue;
+function pancada(xp, st) {
+  const r = $('ringue'), n = curativosDe(st);
+  const antes = Math.min(1, st.dano / st.vida), depois = Math.min(1, (st.dano + xp) / st.vida);
+  $('bossBig').innerHTML = monstro(antes, false, n, st.c);
+  $('powXp').textContent = '−' + xp + ' de vida';
+  $('pow').classList.remove('on'); $('estrelas').classList.remove('on');
+  $('estrelas').innerHTML = Array.from({ length: 8 }, (_, i) => { const a = i / 8 * Math.PI * 2; return `<i style="--x:${Math.cos(a) * 160}px;--y:${Math.sin(a) * 160}px"></i>`; }).join('');
+  const luva = r.querySelector('.luva'); luva.style.animation = 'none'; void luva.offsetWidth; luva.style.animation = '';
+  r.classList.add('on'); r.setAttribute('aria-hidden', 'false');
+  setTimeout(() => {
+    somPorrada();
+    $('bossBig').innerHTML = monstro(depois, true, Math.min(6, n + 1), st.c);
+    $('bossBig').firstElementChild.classList.add('apanha');
+    $('pow').classList.add('on'); $('estrelas').classList.add('on');
+  }, 820);
+  setTimeout(() => { $('bossBig').innerHTML = monstro(depois, false, Math.min(6, n + 1), st.c); $('bossBig').firstElementChild.classList.add('fica'); }, 1700);
+  clearTimeout(fecharRingue); fecharRingue = setTimeout(sairRingue, 2600);
+}
+function sairRingue() { $('ringue').classList.remove('on'); $('ringue').setAttribute('aria-hidden', 'true'); desenhar(); }
+$('ringue').addEventListener('click', () => { clearTimeout(fecharRingue); sairRingue(); });
+function pancadaCurta(xp) {
+  const st = estadoSemana();
+  $('bossMini').innerHTML = monstro(st.frac, true, curativosDe(st), st.c);
+  $('bossMini').firstElementChild.classList.add('apanha');
+  somPorrada();
+  const mp = $('minipow'); mp.textContent = 'POW! −' + xp; mp.classList.remove('on'); void mp.offsetWidth; mp.classList.add('on');
+  $('bossMini').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  setTimeout(() => { mp.classList.remove('on'); desenhar(); }, 900);
+}
+
+// =====================================================================
+// MEDIDAS (privadas) E PREFERÊNCIAS
+// =====================================================================
+async function salvarMedidas(novas, msg) {
+  try {
+    await setDoc(doc(db, 'users', S.user.uid, 'privado', 'medidas'), novas);
+    if (S.membros[S.user.uid]) await updateDoc(doc(db, 'grupos', S.grupo.id, 'membros', S.user.uid), { xpTotal: increment(20) });
+    aviso(msg);
+  } catch (e) { console.error(e); aviso('Não consegui salvar. Confira a internet.'); }
+}
+$('pesar').onclick = async () => {
+  const v = parseFloat(String($('peso').value).replace(',', '.'));
+  if (!(v > 25 && v < 400)) return aviso('Digite o peso em kg, por exemplo 78,4');
+  const sem = semanaDe(hoje());
+  const pesagens = S.medidas.pesagens.filter(p => semanaDe(p.d) !== sem).concat([{ d: hoje(), kg: v }]).slice(-60);
+  $('peso').value = '';
+  await updateDoc(doc(db, 'users', S.user.uid), { peso: v }).catch(() => { });
+  salvarMedidas({ ...S.medidas, pesagens }, 'Pesagem registrada. +20 XP por cuidar de você ✔');
+};
+$('regCalca').onclick = () => {
+  const n = +$('calca').value, m = hoje().slice(0, 7), ant = S.medidas.calcas.filter(c => c.m !== m);
+  const antes = ant.length ? ant[ant.length - 1].n : null;
+  const calcas = ant.concat([{ m, n }]).slice(-36);
+  salvarMedidas({ ...S.medidas, calcas }, antes && n < antes ? `Calça ${n}! Desceu um número 🎉 Isso é progresso de verdade.` : 'Numeração registrada. +20 XP por acompanhar ✔');
+};
+
+// ---------- notificações (lembrete do chefão) ----------
+const b64 = s => { const p = '='.repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); };
+let swReg = null;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => { swReg = r; }).catch(e => console.warn('sw', e));
+$('pushOn').onchange = async e => {
+  const ligar = e.target.checked, hora = $('pushHora').value || '18:30';
+  try {
+    if (ligar) {
+      if (!('Notification' in window) || !swReg) throw new Error('sem suporte');
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { e.target.checked = false; return aviso('Sem permissão, o chefão não consegue te provocar 😢'); }
+      const sub = await swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(VAPID_PUBLICA) });
+      await updateDoc(doc(db, 'users', S.user.uid), { push: { ativo: true, hora, sub: JSON.stringify(sub), atualizado: serverTimestamp() } });
+      aviso('Lembrete ligado. O chefão já está ensaiando as provocações 😏');
+    } else {
+      const sub = await swReg?.pushManager.getSubscription(); await sub?.unsubscribe();
+      await updateDoc(doc(db, 'users', S.user.uid), { push: { ativo: false, hora } });
+      aviso('Lembrete desligado.');
+    }
+  } catch (err) { console.error(err); e.target.checked = false; aviso('Este celular não aceitou notificações. Abra pelo Chrome e instale o app.'); }
+};
+$('pushHora').onchange = async e => {
+  if (!S.perfil?.push) return;
+  await updateDoc(doc(db, 'users', S.user.uid), { 'push.hora': e.target.value || '18:30' }).catch(() => { });
+  aviso('Horário salvo.');
+};
+
+// ---------- instalar como app ----------
+let pedidoInstalar = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; $('instalar').classList.remove('oculto'); });
+$('instalar').onclick = async () => { if (!pedidoInstalar) return; pedidoInstalar.prompt(); await pedidoInstalar.userChoice; pedidoInstalar = null; $('instalar').classList.add('oculto'); };
+
+// ---------- sair e apagar conta ----------
+$('sair').onclick = async () => { if (await confirmar('Sair da conta?', 'Seus treinos ficam guardados. É só entrar de novo depois.', 'Sair')) signOut(auth); };
+$('apagar').onclick = async () => {
+  if (!await confirmar('Apagar sua conta?', 'Some tudo: perfil, foto, treinos, peso e calça. Não dá para desfazer.', 'Apagar tudo')) return;
+  const uid = S.user.uid, gid = S.perfil?.grupoId;
+  try {
+    if (gid) {
+      const meus = await getDocs(query(collection(db, 'grupos', gid, 'treinos'), where('uid', '==', uid)));
+      const b = writeBatch(db); meus.forEach(d => b.delete(d.ref));
+      if (S.membros[uid]) b.delete(doc(db, 'grupos', gid, 'membros', uid));
+      await b.commit();
+    }
+    await deleteDoc(doc(db, 'users', uid, 'privado', 'medidas'));
+    await deleteDoc(doc(db, 'users', uid));
+    desligar();
+    try { await deleteUser(auth.currentUser); }
+    catch (e) {
+      if (e.code === 'auth/requires-recent-login') {
+        aviso('Por segurança, confirme sua conta mais uma vez.');
+        await reauthenticateWithPopup(auth.currentUser, new GoogleAuthProvider()).catch(() => { });
+        await deleteUser(auth.currentUser);
+      } else throw e;
+    }
+    aviso('Conta apagada. Obrigado por ter treinado com a gente!');
+  } catch (e) { console.error(e); aviso('Não consegui apagar tudo. Saia, entre de novo e tente outra vez.'); }
+};
+
+// =====================================================================
+// CLIQUES GERAIS
+// =====================================================================
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (b.dataset.ir) return ir(b.dataset.ir);
+  if (b.dataset.a) { S.sel.ativ = b.dataset.a; return desenharRegistrar(); }
+  if (b.dataset.t) { S.sel.min = Math.min(240, Math.max(5, S.sel.min + +b.dataset.t)); return desenharRegistrar(); }
+  if (b.dataset.i) { S.sel.int = b.dataset.i; return desenharRegistrar(); }
+  if (b.dataset.g) { S.gen = b.dataset.g; document.querySelectorAll('#gen button').forEach(x => x.classList.toggle('on', x === b)); return; }
+  if (b.dataset.c) {
+    await updateDoc(doc(db, 'users', S.user.uid), { cena: b.dataset.c }).catch(() => aviso('Não consegui salvar.'));
+    return;
+  }
+  if (b.dataset.h) {
+    const eu = S.membros[S.user.uid]; if (!eu) return;
+    const tirar = eu.humorDia === hoje() && eu.humor === b.dataset.h;
+    await updateDoc(doc(db, 'grupos', S.grupo.id, 'membros', S.user.uid), { humor: tirar ? '' : b.dataset.h, humorDia: tirar ? '' : hoje() }).catch(() => aviso('Não consegui salvar.'));
+    return;
+  }
+  if (b.dataset.e) {
+    const t = S.treinos.find(x => x.id === b.dataset.m); if (!t) return;
+    const minha = (t.reacoes || {})[S.user.uid];
+    await updateDoc(doc(db, 'grupos', S.grupo.id, 'treinos', t.id), { ['reacoes.' + S.user.uid]: minha === b.dataset.e ? deleteField() : b.dataset.e }).catch(() => aviso('Não consegui reagir.'));
+    return;
+  }
+  if (b.id === 'salvar') return salvarTreino();
+  if (b.id === 'copiarConvite') {
+    const txt = `Bora treinar comigo! 💪 Baixe o app: ${LINK_APP} e use o código ${S.grupo.codigo} para entrar no grupo ${S.grupo.nome}.`;
+    try { await navigator.clipboard.writeText(txt); aviso('Convite copiado. Cole no WhatsApp ✔'); }
+    catch (err) { aviso('Copie o código: ' + S.grupo.codigo); }
+  }
+});
+
+// Atualiza a tela quando o dia vira (o chefão muda na segunda).
+let diaAtual = hoje();
+setInterval(() => { if (hoje() !== diaAtual) { diaAtual = hoje(); if (S.grupo) ligarGrupo(S.grupo.id); } }, 60000);

@@ -1,0 +1,89 @@
+// Regras do jogo do Bora Treinar (usadas pelo app e pelo lembrete diário).
+// Tudo aqui é cálculo puro: não lê nem grava nada no banco.
+import { CHEFOES, PARADO } from './chefoes.js';
+
+export const ATIVS = [
+  { id: 'muscu', nome: 'Musculação', met: 5.0 }, { id: 'caminhada', nome: 'Caminhada', met: 3.5 },
+  { id: 'corrida', nome: 'Corrida', met: 8.0 }, { id: 'bike', nome: 'Bike', met: 6.8 },
+  { id: 'funcional', nome: 'Funcional em casa', met: 6.0 }, { id: 'danca', nome: 'Dança', met: 5.0 },
+  { id: 'natacao', nome: 'Natação', met: 7.0 }, { id: 'alonga', nome: 'Alongamento / ioga', met: 2.5 },
+  { id: 'esporte', nome: 'Esporte coletivo', met: 7.0 }, { id: 'outro', nome: 'Outro', met: 4.0 }
+];
+export const INT = { leve: { xp: 1, met: 0.8, nome: 'leve' }, media: { xp: 1.5, met: 1, nome: 'médio' }, puxada: { xp: 2, met: 1.2, nome: 'puxado' } };
+export const HUMOR = [['👑','Majestade'],['😄','Animado'],['🔥','Pegando fogo'],['💪','Forte'],['🚀','Foguete'],['🍉','Leve'],['🍌','Mais ou menos'],['😴','Com sono'],['🌧️','Desanimado'],['🤕','Dolorido']];
+export const CORES = ['#ff4d2e', '#2b59ff', '#16a34a', '#c026d3', '#ea8a00', '#0891b2', '#e11d48', '#65a30d'];
+export const XP_MAX = 600;
+
+// ---------- Datas no fuso de São Paulo ----------
+const FUSO = 'America/Sao_Paulo';
+export function partes(d = new Date()) {
+  const f = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false, weekday: 'short' });
+  const o = Object.fromEntries(f.formatToParts(d).map(p => [p.type, p.value]));
+  const dow = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 }[o.weekday];
+  return { dia: `${o.year}-${o.month}-${o.day}`, hora: +o.hour % 24, minuto: +o.minute, dow };
+}
+export const hoje = () => partes().dia;
+export function somaDias(dia, n) {
+  const d = new Date(dia + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+// Semana começa na segunda. Identificador = data da segunda-feira (AAAA-MM-DD).
+export function semanaDe(dia) {
+  const d = new Date(dia + 'T12:00:00Z'); const dow = (d.getUTCDay() + 6) % 7;
+  return somaDias(dia, -dow);
+}
+export const diasEntre = (a, b) => Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 86400000);
+export const faltamDias = dia => 7 - ((new Date(dia + 'T12:00:00Z').getUTCDay() + 6) % 7) - 1;
+
+// ---------- Chefão da semana ----------
+// Número da semana desde a criação do grupo (0 = primeira semana).
+export const numSemana = (inicioGrupo, semana) => Math.max(0, Math.floor(diasEntre(semanaDe(inicioGrupo), semana) / 7));
+export function chefaoDa(inicioGrupo, semana) {
+  const n = numSemana(inicioGrupo, semana);
+  return { n, c: CHEFOES[n % CHEFOES.length], temporada: Math.floor(n / CHEFOES.length) + 1 };
+}
+// Vida: 250 por jogador (≈150 min de treino médio). Semanas 1 e 2 = aquecimento (60%).
+// A partir da temporada 2 os chefões voltam 10% mais fortes a cada volta.
+export function vidaDo(jogadores, n) {
+  const base = Math.max(1, jogadores) * 250;
+  const aquece = n < 2 ? 0.6 : 1;
+  const temporada = 1 + Math.floor(n / CHEFOES.length) * 0.1;
+  return Math.round(base * aquece * temporada);
+}
+// Dona Desculpinha: cada dia já passado da semana sem nenhum treino do grupo devolve 5% da vida.
+export function vidaExtra(c, vida, treinosSemana, semana, diaHoje) {
+  if (c.id !== 'desculpinha') return 0;
+  const dias = new Set(treinosSemana.map(t => t.dia));
+  let vazios = 0;
+  for (let i = 0; i < 7; i++) { const d = somaDias(semana, i); if (d >= diaHoje) break; if (!dias.has(d)) vazios++; }
+  return Math.round(vida * 0.05 * vazios);
+}
+
+// ---------- XP e calorias de um treino ----------
+// ctx: { c (chefão), hora, ultimoTreino (dia ou null), diaHoje, ativsSemanaPassada (Set) }
+export function calcXp(ativ, min, int, ctx) {
+  const base = Math.round(min * INT[int].xp);
+  let mult = 1; const bonus = [];
+  if (ctx?.c?.id === 'brigadeirao' && ctx.hora >= 15 && ctx.hora < 18) { mult *= 1.2; bonus.push('Hora do lanche: +20%'); }
+  if (ctx?.c?.id === 'ex' && (!ctx.ultimoTreino || diasEntre(ctx.ultimoTreino, ctx.diaHoje) >= 3)) { mult *= 2; bonus.push('Voltou pro ringue: dano em DOBRO'); }
+  if (ctx?.c?.id === 'jasei' && ctx.ativsSemanaPassada && !ctx.ativsSemanaPassada.has(ativ)) { mult *= 2; bonus.push('Atividade nova: dano em DOBRO'); }
+  return { xp: Math.min(XP_MAX, Math.round(base * mult)), bonus };
+}
+export function kcalDe(ativ, min, int, peso, idade) {
+  const a = ATIVS.find(x => x.id === ativ) || ATIVS[0];
+  const met = a.met * INT[int].met;
+  return Math.round(met * (peso || 70) * (min / 60) * (1 - Math.max(0, (idade || 30) - 30) * 0.003));
+}
+export const nivelDe = xpTotal => Math.floor(Math.sqrt((xpTotal || 0) / 120)) + 1;
+
+// ---------- Humor do chefão e provocações ----------
+export const fase = frac => frac < .25 ? 'forte' : frac < .75 ? 'meio' : 'fraco';
+export function provocacao(c, situacao, frac, idx, vars) {
+  const grupo = situacao === 'nao' ? fase(frac) : situacao;
+  const lista = grupo === 'parado' ? PARADO : (c.prov[grupo] || c.prov.forte);
+  const [t, x] = lista[idx % lista.length];
+  const troca = s => s.replace(/\{nome\}/g, vars.nome || '').replace(/\{a\}|\{o\}/g, vars.gen || 'a')
+    .replace(/\{outro\}/g, vars.outro || 'Alguém do grupo').replace(/\{vida\}/g, vars.vida ?? '')
+    .replace(/\{dias\}/g, vars.dias ?? '');
+  return [troca(t), troca(x)];
+}

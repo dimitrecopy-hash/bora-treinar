@@ -1,8 +1,39 @@
-name: Lembrete diário do chefão
+name: Lembrete do chefão
+# Roda a cada 30 minutos (o GitHub pode atrasar alguns minutos).
 on:
+  schedule:
+    - cron: '0,30 * * * *'
   workflow_dispatch:
+    inputs:
+      teste_uid:
+        description: 'Para testar: id de uma pessoa (manda agora, sem olhar horário)'
+        required: false
+permissions:
+  contents: write
+concurrency: lembrete
 jobs:
-  teste:
+  lembrete:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - run: echo "rotina do lembrete instalada"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund --omit=dev
+        working-directory: scripts
+      - run: node scripts/lembrete.mjs
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
+          TESTE_UID: ${{ github.event.inputs.teste_uid }}
+          NODE_PATH: scripts/node_modules
+      # O GitHub pausa rotinas agendadas de repositórios sem mudanças há 60 dias.
+      # Este passo faz um registro vazio a cada ~45 dias para a rotina nunca parar.
+      - name: Manter a rotina viva
+        run: |
+          ultimo=$(git log -1 --format=%ct)
+          if [ $(( $(date +%s) - ultimo )) -gt $(( 45*24*3600 )) ]; then
+            git config user.name "bora-treinar-bot"; git config user.email "boooratreinar@gmail.com"
+            git commit --allow-empty -m "Manter o lembrete ativo" && git push
+          fi
