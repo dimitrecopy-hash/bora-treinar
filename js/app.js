@@ -238,7 +238,15 @@ function desenharGrafico() {
   const s = $('graf'), W = s.clientWidth, H = s.clientHeight;
   if (!W) return;
   const pes = S.medidas.pesagens.slice(-8).map(p => p.kg);
-  if (pes.length < 2) { s.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" font-size="14" fill="var(--muted)" font-family="Inter">${pes.length ? 'Primeira pesagem registrada. A linha aparece na próxima.' : 'Registre sua primeira pesagem abaixo.'}</text>`; return; }
+  if (pes.length < 2) {
+    const ult = S.medidas.pesagens.slice(-1)[0];
+    s.innerHTML = ult
+      ? `<circle cx="${W / 2}" cy="${H / 2 - 8}" r="9" fill="var(--ok)"/>` +
+        `<text x="${W / 2}" y="${H / 2 + 22}" text-anchor="middle" font-size="15" font-weight="600" fill="var(--ink)" font-family="Inter">${String(ult.kg).replace('.', ',')} kg · ${ult.d.slice(8)}/${ult.d.slice(5, 7)}</text>` +
+        `<text x="${W / 2}" y="${H / 2 + 44}" text-anchor="middle" font-size="13" fill="var(--muted)" font-family="Inter">A linha da tendência aparece a partir da 2ª semana</text>`
+      : `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" font-size="14" fill="var(--muted)" font-family="Inter">Registre sua primeira pesagem abaixo</text>`;
+    return;
+  }
   const tend = pes.map((_, i) => { const a = pes.slice(Math.max(0, i - 3), i + 1); return a.reduce((x, y) => x + y, 0) / a.length; });
   const min = Math.min(...pes) - .5, max = Math.max(...pes) + .5, pad = 22;
   const x = i => pad + i * (W - pad * 2) / (pes.length - 1), y = v => pad + (max - v) * (H - pad * 2) / (max - min);
@@ -538,7 +546,8 @@ $('pesar').onclick = async () => {
   const pesagens = S.medidas.pesagens.filter(p => semanaDe(p.d) !== sem).concat([{ d: hoje(), kg: v }]).slice(-60);
   $('peso').value = '';
   await updateDoc(doc(db, 'users', S.user.uid), { peso: v }).catch(() => { });
-  salvarMedidas({ ...S.medidas, pesagens }, 'Pesagem registrada. +20 XP por cuidar de você ✔');
+  const jaTinha = S.medidas.pesagens.some(p => semanaDe(p.d) === sem);
+  salvarMedidas({ ...S.medidas, pesagens }, jaTinha ? 'Pesagem desta semana atualizada ✔' : 'Pesagem registrada. +20 XP por cuidar de você ✔');
 };
 $('regCalca').onclick = () => {
   const n = +$('calca').value, m = hoje().slice(0, 7), ant = S.medidas.calcas.filter(c => c.m !== m);
