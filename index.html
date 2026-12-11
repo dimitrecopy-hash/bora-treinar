@@ -272,6 +272,8 @@ a{color:var(--xp)}
       <label class="campo">Idade<input type="number" class="full" id="cIdade" min="18" max="100" inputmode="numeric"></label>
       <label class="campo">Peso (kg) <small>opcional</small><input type="text" class="full" id="cPeso" inputmode="decimal" placeholder="78,5"></label>
     </div>
+    <span class="campo">Seu objetivo</span>
+    <div class="seg" id="objCad" style="grid-template-columns:minmax(0,1fr);margin-top:4px"><button type="button" data-obj="perder">Perder peso / gordura</button><button type="button" data-obj="massa">Ganhar massa e perder gordura</button><button type="button" data-obj="saude">Manter o peso e ter saúde e disposição</button></div>
     <label class="check" id="cOkL"><input type="checkbox" id="cOk"><span>Tenho 18 anos ou mais e concordo que o app guarde meus treinos, peso e medidas para me mostrar o progresso. Posso apagar tudo quando quiser. <a href="privacidade.html">Ler mais</a></span></label>
     <p class="erro" id="cErro" role="alert"></p>
     <button class="btn" id="salvarPerfil">Continuar</button>
@@ -390,6 +392,11 @@ a{color:var(--xp)}
 
   <!-- PERFIL -->
   <section class="tela" id="t-perfil">
+    <div id="blocoObjetivo">
+      <h2>Seu objetivo</h2>
+      <div class="seg" id="objPerf" style="grid-template-columns:minmax(0,1fr)"><button type="button" data-obj="perder">Perder peso / gordura</button><button type="button" data-obj="massa">Ganhar massa e perder gordura</button><button type="button" data-obj="saude">Manter o peso e ter saúde e disposição</button></div>
+      <div class="carta"><h3>Dicas para o seu objetivo</h3><ul id="dicas" style="margin:6px 0 0;padding-left:20px"></ul><p class="mini" style="margin-top:8px">Dicas gerais. Para um plano de alimentação ou treino sob medida, procure nutricionista ou educador físico.</p></div>
+    </div>
     <div id="blocoMedidas">
       <h2>Seu peso, sem pressão</h2>
       <p class="sub">Uma pesagem por semana, de manhã. O gráfico mostra a tendência (média de 4 semanas), não o número do dia. Só você vê.</p>

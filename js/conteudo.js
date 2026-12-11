@@ -67,3 +67,13 @@ export const DOMINGO = [
   'Semana nova, chefão novo, chance nova. O que passou, passou. Segunda é página em branco.'
 ];
 export const mensagemDomingo = semana => DOMINGO[Math.floor(new Date(semana + 'T12:00:00Z').getTime() / (7 * 86400000)) % DOMINGO.length];
+
+// Objetivo de cada pessoa: muda as setas do gráfico e as dicas do Perfil (o jogo é igual para todos).
+export const OBJETIVOS = {
+  perder: { nome: 'Perder peso / gordura', curto: 'Perder peso', bom: 'desce',
+    dicas: ['Constância vale mais que intensidade: 3 a 4 treinos na semana, todo mês.', 'Caminhada e as rotinas "Acorda, corpo!" e "Boxe contra o chefão" ajudam muito.', 'Água ao longo do dia e prato com verdura, proteína e comida de verdade. Sem culpa e sem dieta maluca.', 'Durma bem: sono ruim aumenta a fome no dia seguinte.', 'A balança oscila 1 a 2 kg por água. Olhe a tendência e a calça, não o número do dia.'] },
+  massa: { nome: 'Ganhar massa e perder gordura', curto: 'Ganhar massa', bom: 'sobe',
+    dicas: ['Priorize treino de força: musculação e as rotinas "Pernas de aço" e "Barriga e postura".', 'Aumente a carga ou as repetições aos poucos, semana após semana.', 'Proteína em todas as refeições e comida suficiente: sem comer o bastante, o músculo não cresce.', 'O músculo cresce no descanso: durma bem e respeite os dias de recuperação.', 'O peso pode subir e isso ser ótimo. A calça e a bioimpedância contam melhor essa história.'] },
+  saude: { nome: 'Manter o peso e ter saúde e disposição', curto: 'Saúde e disposição', bom: 'estavel',
+    dicas: ['Mexa-se quase todo dia: até 10 minutos contam.', 'Misture as rotinas: um dia cardio, outro força, outro alongamento.', 'Repare no sono, no humor e na disposição: é aí que o resultado aparece primeiro.', 'Água, comida de verdade e menos tempo sentado(a) seguido.'] }
+};

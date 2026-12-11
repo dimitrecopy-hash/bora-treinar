@@ -13,7 +13,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 import { monstro, CHEFOES } from './chefoes.js';
-import { EXERCICIOS, ROTINAS, TRABALHO, DESCANSO, rotinaDoDia, mensagemDomingo } from './conteudo.js';
+import { EXERCICIOS, ROTINAS, TRABALHO, DESCANSO, rotinaDoDia, mensagemDomingo, OBJETIVOS } from './conteudo.js';
 import {
   ATIVS, INT, HUMOR, CORES, danoDos, diasEntre, partes, hoje, somaDias, semanaDe, faltamDias, chefaoDa, vidaDo, vidaExtra,
   calcXp, kcalDe, nivelDe, provocacao
@@ -221,6 +221,10 @@ function desenharGrupo() {
 function desenharPerfil() {
   const eu = S.membros[S.user.uid];
   $('blocoMedidas').classList.toggle('oculto', !eu);
+  $('blocoObjetivo').classList.toggle('oculto', !eu);
+  const obj = S.perfil?.objetivo || 'perder';
+  document.querySelectorAll('#objPerf button').forEach(b => b.classList.toggle('on', b.dataset.obj === obj));
+  $('dicas').innerHTML = OBJETIVOS[obj].dicas.map(d => `<li>${esc(d)}</li>`).join('');
   if (eu) { desenharGrafico(); desenharCalcas(); }
   const st = estadoSemana();
   const kcal = st.treinosSemana.filter(t => t.uid === S.user.uid).reduce((s, t) => s + kcalDe(t.ativ, t.min, t.int, S.perfil?.peso, S.perfil?.idade), 0);
@@ -251,7 +255,8 @@ function desenharGrafico() {
   const min = Math.min(...pes) - .5, max = Math.max(...pes) + .5, pad = 22;
   const x = i => pad + i * (W - pad * 2) / (pes.length - 1), y = v => pad + (max - v) * (H - pad * 2) / (max - min);
   const dif = tend[tend.length - 1] - tend[Math.max(0, tend.length - 4)];
-  const seta = dif < -0.3 ? ['↘ descendo', 'var(--ok)'] : dif > 0.3 ? ['↗ subindo', 'var(--muted)'] : ['→ estável', 'var(--muted)'];
+  const dir = dif < -0.3 ? 'desce' : dif > 0.3 ? 'sobe' : 'estavel', bom = OBJETIVOS[S.perfil?.objetivo || 'perder'].bom;
+  const seta = [{ desce: '↘ descendo', sobe: '↗ subindo', estavel: '→ estável' }[dir], dir === bom ? 'var(--ok)' : 'var(--muted)'];
   s.innerHTML = pes.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="var(--muted)" opacity=".45"/>`).join('') +
     `<polyline points="${tend.map((v, i) => x(i) + ',' + y(v)).join(' ')}" fill="none" stroke="var(--ok)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>` +
     `<text x="${pad}" y="16" font-size="13" fill="var(--muted)" font-family="Inter">${pes.length} semanas</text>` +
@@ -275,6 +280,8 @@ function desenharCadastro() {
   if (!$('cPeso').value && p.peso) $('cPeso').value = p.peso;
   if (!S.fotoNova) $('fotoPrev').outerHTML = avatar({ ...p, cor: corDe(S.user.uid), humorDia: '' }, 'g').replace('class="av g"', 'class="av g" id="fotoPrev"');
   S.gen = S.gen || p.gen || 'a';
+  S.obj = S.obj || p.objetivo || 'perder';
+  document.querySelectorAll('#objCad button').forEach(b => b.classList.toggle('on', b.dataset.obj === S.obj));
   document.querySelectorAll('#gen button').forEach(b => b.classList.toggle('on', b.dataset.g === S.gen));
   $('cOkL').classList.toggle('oculto', !!S.perfil);
   $('salvarPerfil').textContent = S.perfil ? 'Salvar' : 'Continuar';
@@ -328,7 +335,7 @@ onAuthStateChanged(auth, user => {
   desligar(); S.user = user; S.perfil = null; S.grupo = null; S.membros = {}; S.treinos = [];
   // Limpa o que ficou da pessoa anterior (celular compartilhado).
   ['cNome', 'cIdade', 'cPeso', 'gCodigo', 'gNome', 'lSenha'].forEach(id => { $(id).value = ''; });
-  $('cOk').checked = false; S.gen = null; S.fotoNova = null;
+  $('cOk').checked = false; S.gen = null; S.obj = null; S.fotoNova = null;
   if (inicioCarregado) history.replaceState(null, '', location.pathname); inicioCarregado = true;
   if (!user) { $('eu').innerHTML = ''; return ir('entrar'); }
   $('msgCarregando').textContent = 'Abrindo o seu perfil…'; ir('carregando');
@@ -389,7 +396,7 @@ $('salvarPerfil').onclick = async () => {
   if (idade !== null && (idade < 18 || idade > 100)) return ($('cErro').textContent = 'O app é para maiores de 18 anos.');
   if (peso !== null && !(peso > 25 && peso < 400)) return ($('cErro').textContent = 'Confira o peso (em kg).');
   if (!S.perfil && !$('cOk').checked) return ($('cErro').textContent = 'Para continuar, marque a caixa de concordância.');
-  const dados = { nome, gen: S.gen || 'a', idade, peso };
+  const dados = { nome, gen: S.gen || 'a', idade, peso, objetivo: S.obj || 'perder' };
   if (S.fotoNova) dados.foto = S.fotoNova;
   try {
     const b = writeBatch(db);
@@ -786,6 +793,11 @@ document.addEventListener('click', async e => {
   if (b.dataset.a) { S.sel.ativ = b.dataset.a; return desenharRegistrar(); }
   if (b.dataset.t) { S.sel.min = Math.min(240, Math.max(5, S.sel.min + +b.dataset.t)); return desenharRegistrar(); }
   if (b.dataset.i) { S.sel.int = b.dataset.i; return desenharRegistrar(); }
+  if (b.dataset.obj) {
+    if (b.closest('#objCad')) { S.obj = b.dataset.obj; document.querySelectorAll('#objCad button').forEach(x => x.classList.toggle('on', x === b)); return; }
+    await updateDoc(doc(db, 'users', S.user.uid), { objetivo: b.dataset.obj }).then(() => aviso('Objetivo salvo ✔')).catch(() => aviso('Não consegui salvar.'));
+    return;
+  }
   if (b.dataset.g) { S.gen = b.dataset.g; document.querySelectorAll('#gen button').forEach(x => x.classList.toggle('on', x === b)); return; }
   if (b.dataset.c) {
     await updateDoc(doc(db, 'users', S.user.uid), { cena: b.dataset.c }).catch(() => aviso('Não consegui salvar.'));
