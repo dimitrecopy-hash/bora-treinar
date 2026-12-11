@@ -5,7 +5,7 @@
 import admin from 'firebase-admin';
 import webpush from 'web-push';
 import { CHEFOES } from '../js/chefoes.js';
-import { partes, somaDias, semanaDe, diasEntre, faltamDias, chefaoDa, vidaDo, vidaExtra, provocacao } from '../js/jogo.js';
+import { danoDos, partes, somaDias, semanaDe, diasEntre, faltamDias, chefaoDa, vidaDo, vidaExtra, provocacao } from '../js/jogo.js';
 
 const VAPID_PUBLICA = 'BN30F1baZS1IErExS50oYQ52LY_WPiJ4JPa3dm4X3G_dhjvScWb5FB4S-pprNt7wLbHzmIBXLq-dJDsUGrjDWgw';
 if (!process.env.FIREBASE_SA || !process.env.VAPID_PRIVATE) { console.log('Faltam os segredos FIREBASE_SA ou VAPID_PRIVATE.'); process.exit(1); }
@@ -69,7 +69,7 @@ for (const d of (await db.collection('users').get()).docs) {
   const doSemana = g.treinos.filter(t => t.semana === semana);
   const vida0 = vidaDo(Object.keys(g.membros).length, n);
   const vida = vida0 + vidaExtra(c, vida0, doSemana, semana, dia);
-  const dano = doSemana.reduce((s, t) => s + (t.xp || 0), 0), frac = Math.min(1, dano / vida);
+  const dano = danoDos(doSemana).total, frac = Math.min(1, dano / vida);
   const entrou = m.entrouEm?.toDate ? partes(m.entrouEm.toDate()).dia : dia;
   const ref3 = m.ultimoTreino || entrou;
   const parado = diasEntre(ref3, dia) >= 3;

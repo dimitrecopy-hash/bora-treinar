@@ -14,7 +14,7 @@ import {
 import { firebaseConfig } from './firebase-config.js';
 import { monstro } from './chefoes.js';
 import {
-  ATIVS, INT, HUMOR, CORES, partes, hoje, somaDias, semanaDe, faltamDias, chefaoDa, vidaDo, vidaExtra,
+  ATIVS, INT, HUMOR, CORES, danoDos, partes, hoje, somaDias, semanaDe, faltamDias, chefaoDa, vidaDo, vidaExtra,
   calcXp, kcalDe, nivelDe, provocacao
 } from './jogo.js';
 
@@ -75,10 +75,8 @@ function estadoSemana() {
   const vidaBase = vidaDo(jogadores, n);
   const extra = vidaExtra(c, vidaBase, treinosSemana, semana, dia);
   const vida = vidaBase + extra;
-  const dano = treinosSemana.reduce((s, t) => s + (t.xp || 0), 0);
-  const porPessoa = {};
-  treinosSemana.forEach(t => { porPessoa[t.uid] = (porPessoa[t.uid] || 0) + (t.xp || 0); });
-  return { dia, semana, n, c, temporada, treinosSemana, vida, extra, dano, frac: Math.min(1, dano / vida), porPessoa };
+  const dd = danoDos(treinosSemana), dano = dd.total, porPessoa = dd.porPessoa;
+  return { dia, semana, n, c, temporada, treinosSemana, vida, extra, dano, frac: Math.min(1, dano / vida), porPessoa, dd };
 }
 // Curativos: um por treino da semana (até 6). Na segunda o chefão está inteiro.
 const curativosDe = st => Math.min(6, st.treinosSemana.length);
@@ -124,8 +122,8 @@ function desenharInicio() {
   $('vidaTxt').textContent = resta ? `Vida: ${resta} de ${st.vida}` : 'DERROTADO! “' + st.c.derrota.replace(/\{o\}/g, S.perfil?.gen || 'a') + '”';
   const f = faltamDias(st.dia); $('faltam').textContent = f === 0 ? 'último dia!' : f === 1 ? 'falta 1 dia' : `faltam ${f} dias`;
   const lista = Object.entries(S.membros);
-  $('fatias').innerHTML = lista.map(([uid, m]) => `<i style="width:${(st.porPessoa[uid] || 0) / st.vida * 100}%;background:${m.cor}"></i>`).join('');
-  $('leg').innerHTML = lista.map(([uid, m]) => `<span style="--c:${m.cor}">${esc(m.nome)} ${m.humorDia === st.dia ? esc(m.humor || '') : ''} ${Math.round((st.porPessoa[uid] || 0) / st.vida * 100)}%</span>`).join('') || '<span>Ninguém no grupo ainda. Convide pelo código na aba Grupo.</span>';
+  $('fatias').innerHTML = lista.map(([uid, m]) => `<i style="width:${Math.min(100, (st.porPessoa[uid] || 0) / st.vida * 100)}%;background:${m.cor}"></i>`).join('');
+  $('leg').innerHTML = lista.map(([uid, m]) => `<span style="--c:${m.cor}">${esc(m.nome)} ${m.humorDia === st.dia ? esc(m.humor || '') : ''} ${Math.min(100, Math.round((st.porPessoa[uid] || 0) / st.vida * 100))}%</span>`).join('') || '<span>Ninguém no grupo ainda. Convide pelo código na aba Grupo.</span>';
   const cr = corrente();
   $('corrN').textContent = cr.n;
   $('corr').innerHTML = cr.ult7.map(c => `<i class="${c ? 'ok' : ''}"></i>`).join('');
@@ -145,7 +143,9 @@ function desenharRegistrar() {
   $('tempo').textContent = s.min + ' min';
   document.querySelectorAll('#intens button').forEach(b => b.classList.toggle('on', b.dataset.i === s.int));
   const r = calcXp(s.ativ, s.min, s.int, ctxXp());
+  const st = estadoSemana(), livre = st.dd.restanteHoje(S.user.uid, st.dia), dano = Math.min(r.xp, livre);
   $('pXp').textContent = '+' + r.xp;
+  $('pDano').textContent = livre <= 0 ? 'Você já deu o dano máximo de hoje no chefão. O XP ainda conta para o seu nível.' : dano < r.xp ? `Dano no chefão: ${dano} (máximo de 100 por dia). O XP inteiro conta para o seu nível.` : `Dano no chefão: ${dano}`;
   $('pKcal').textContent = '≈ ' + kcalDe(s.ativ, s.min, s.int, S.perfil?.peso, S.perfil?.idade);
   $('pBonus').textContent = r.bonus.join(' · ');
 }
@@ -164,7 +164,7 @@ function desenharMural() {
     const rs = t.reacoes || {}, minha = rs[S.user.uid];
     const cont = e => Object.values(rs).filter(x => x === e).length;
     return `<div class="post">${avatar(m)}<div>
-      <p><b>${esc(m.nome)}</b> fez ${t.min} min de ${esc(ativ)} (${INT[t.int]?.nome || ''}) · −${t.xp} de vida</p><small>${quando(t)}</small>
+      <p><b>${esc(m.nome)}</b> fez ${t.min} min de ${esc(ativ)} (${INT[t.int]?.nome || ''}) · +${t.xp} XP</p><small>${quando(t)}</small>
       <div class="reac">${['👏', '💪', '🔥'].map(e => `<button data-m="${esc(t.id)}" data-e="${e}" class="${minha === e ? 'on' : ''}" ${t.uid === S.user.uid ? 'disabled' : ''}>${e} ${cont(e)}</button>`).join('')}</div>
     </div></div>`;
   }).join('') : '<p class="vazio">Nenhum treino nos últimos 14 dias. O primeiro a treinar inaugura o mural!</p>';
@@ -427,9 +427,11 @@ async function salvarTreino() {
       dia: st.dia, semana: st.semana, reacoes: {}, criadoEm: serverTimestamp()
     });
     b.update(doc(db, 'grupos', S.grupo.id, 'membros', S.user.uid), { ultimoTreino: st.dia, xpTotal: increment(r.xp) });
+    const dano = Math.min(r.xp, st.dd.restanteHoje(S.user.uid, st.dia));
     const pc = b.commit(); // grava; o celular mostra na hora mesmo sem internet e sincroniza depois
     ir('inicio');
-    completa ? pancada(r.xp, st) : pancadaCurta(r.xp);
+    if (dano <= 0) aviso(`+${r.xp} XP! O chefão já levou o máximo de hoje de você. Amanhã tem mais 💪`);
+    else completa ? pancada(dano, st) : pancadaCurta(dano);
     await pc;
   } catch (e) { console.error(e); aviso('Não consegui salvar o treino. Tente de novo.'); }
   finally { S.salvando = false; $('salvar').disabled = false; }

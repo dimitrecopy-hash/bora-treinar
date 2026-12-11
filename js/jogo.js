@@ -13,6 +13,9 @@ export const INT = { leve: { xp: 1, met: 0.8, nome: 'leve' }, media: { xp: 1.5, 
 export const HUMOR = [['👑','Majestade'],['😄','Animado'],['🔥','Pegando fogo'],['💪','Forte'],['🚀','Foguete'],['🍉','Leve'],['🍌','Mais ou menos'],['😴','Com sono'],['🌧️','Desanimado'],['🤕','Dolorido']];
 export const CORES = ['#ff4d2e', '#2b59ff', '#16a34a', '#c026d3', '#ea8a00', '#0891b2', '#e11d48', '#65a30d'];
 export const XP_MAX = 600;
+// Teto de dano no chefão por pessoa por dia: o jogo premia constância, não um dia heroico.
+// O XP inteiro continua valendo para o nível.
+export const DANO_DIA = 100;
 
 // ---------- Datas no fuso de São Paulo ----------
 const FUSO = 'America/Sao_Paulo';
@@ -57,6 +60,17 @@ export function vidaExtra(c, vida, treinosSemana, semana, diaHoje) {
   let vazios = 0;
   for (let i = 0; i < 7; i++) { const d = somaDias(semana, i); if (d >= diaHoje) break; if (!dias.has(d)) vazios++; }
   return Math.round(vida * 0.05 * vazios);
+}
+
+// Dano de cada treino respeitando o teto diário de cada pessoa (na ordem em que foram feitos).
+export function danoDos(treinos) {
+  const usado = {}, porPessoa = {}, porTreino = new Map(); let total = 0;
+  const ms = t => t.criadoEm?.toMillis ? t.criadoEm.toMillis() : (t.criadoEm?._seconds ? t.criadoEm._seconds * 1000 : Infinity);
+  [...treinos].sort((a, b) => ms(a) - ms(b)).forEach(t => {
+    const k = t.uid + '|' + t.dia, livre = Math.max(0, DANO_DIA - (usado[k] || 0)), d = Math.min(t.xp || 0, livre);
+    usado[k] = (usado[k] || 0) + d; porPessoa[t.uid] = (porPessoa[t.uid] || 0) + d; porTreino.set(t, d); total += d;
+  });
+  return { total, porPessoa, porTreino, restanteHoje: (uid, dia) => Math.max(0, DANO_DIA - (usado[uid + '|' + dia] || 0)) };
 }
 
 // ---------- XP e calorias de um treino ----------
