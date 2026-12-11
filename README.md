@@ -12,10 +12,11 @@ App gamificado de treino em família: o grupo coopera para derrubar o **chefão 
 | O comportamento | `js/app.js` | Login, lê e grava no banco, redesenha as telas. Ciclo: **dado muda → tela redesenha**. |
 | As regras do jogo | `js/jogo.js` | XP, calorias, vida do chefão, poderes, corrente, provocações. Só cálculo. |
 | Os monstros | `js/chefoes.js` | Desenho, humores, poderes e falas de cada chefão. |
+| Conteúdo | `js/conteudo.js` | As 5 rotinas do treino rápido de 10 min e as mensagens de domingo. Edite aqui para trocar exercícios ou textos. |
 | Conexão com o banco | `js/firebase-config.js` | Endereço público do projeto Firebase (não é senha). |
 | App instalável | `manifest.webmanifest`, `sw.js`, `icons/` | Ícone, tela cheia e notificações. |
 | Segurança do banco | `firestore.rules` | Quem pode ler e gravar o quê. Cópia do que está publicado no Firebase. |
-| Lembrete do chefão | `scripts/lembrete.mjs`, `.github/workflows/lembrete.yml` | Roda no GitHub a cada 30 min e manda a provocação. |
+| Rotina automática | `scripts/lembrete.mjs`, `.github/workflows/lembrete.yml` | Roda no GitHub a cada 30 min: lembrete do chefão, cutucadas, aviso de quem voltou, resumo de domingo, pesagem de segunda e troféus. |
 
 ## Onde ficam os dados (Firestore)
 

@@ -65,12 +65,16 @@ export function vidaExtra(c, vida, treinosSemana, semana, diaHoje) {
 // Dano de cada treino respeitando o teto diário de cada pessoa (na ordem em que foram feitos).
 export function danoDos(treinos) {
   const usado = {}, porPessoa = {}, porTreino = new Map(); let total = 0;
+  // COMBO: dia em que 2 ou mais pessoas treinaram → todo o dano daquele dia vale +20%.
+  const quem = {}; treinos.forEach(t => { (quem[t.dia] ||= new Set()).add(t.uid); });
+  const combo = dia => (quem[dia]?.size || 0) >= 2;
   const ms = t => t.criadoEm?.toMillis ? t.criadoEm.toMillis() : (t.criadoEm?._seconds ? t.criadoEm._seconds * 1000 : Infinity);
   [...treinos].sort((a, b) => ms(a) - ms(b)).forEach(t => {
-    const k = t.uid + '|' + t.dia, livre = Math.max(0, DANO_DIA - (usado[k] || 0)), d = Math.min(t.xp || 0, livre);
-    usado[k] = (usado[k] || 0) + d; porPessoa[t.uid] = (porPessoa[t.uid] || 0) + d; porTreino.set(t, d); total += d;
+    const k = t.uid + '|' + t.dia, livre = Math.max(0, DANO_DIA - (usado[k] || 0)), base = Math.min(t.xp || 0, livre);
+    const d = combo(t.dia) ? Math.round(base * 1.2) : base;
+    usado[k] = (usado[k] || 0) + base; porPessoa[t.uid] = (porPessoa[t.uid] || 0) + d; porTreino.set(t, d); total += d;
   });
-  return { total, porPessoa, porTreino, restanteHoje: (uid, dia) => Math.max(0, DANO_DIA - (usado[uid + '|' + dia] || 0)) };
+  return { total, porPessoa, porTreino, combo, restanteHoje: (uid, dia) => Math.max(0, DANO_DIA - (usado[uid + '|' + dia] || 0)) };
 }
 
 // ---------- XP e calorias de um treino ----------
@@ -78,6 +82,7 @@ export function danoDos(treinos) {
 export function calcXp(ativ, min, int, ctx) {
   const base = Math.round(min * INT[int].xp);
   let mult = 1; const bonus = [];
+  if (ctx?.rapido) { mult *= 2; bonus.push('Treino rápido completo: vale em DOBRO'); }
   if (ctx?.c?.id === 'brigadeirao' && ctx.hora >= 15 && ctx.hora < 18) { mult *= 1.2; bonus.push('Hora do lanche: +20%'); }
   if (ctx?.c?.id === 'ex' && (!ctx.ultimoTreino || diasEntre(ctx.ultimoTreino, ctx.diaHoje) >= 3)) { mult *= 2; bonus.push('Voltou pro ringue: dano em DOBRO'); }
   if (ctx?.c?.id === 'jasei' && ctx.ativsSemanaPassada && !ctx.ativsSemanaPassada.has(ativ)) { mult *= 2; bonus.push('Atividade nova: dano em DOBRO'); }

@@ -12,9 +12,10 @@ import {
   onSnapshot, getDocs, writeBatch, increment, serverTimestamp, deleteField
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
-import { monstro } from './chefoes.js';
+import { monstro, CHEFOES } from './chefoes.js';
+import { EXERCICIOS, ROTINAS, TRABALHO, DESCANSO, rotinaDoDia, mensagemDomingo } from './conteudo.js';
 import {
-  ATIVS, INT, HUMOR, CORES, danoDos, partes, hoje, somaDias, semanaDe, faltamDias, chefaoDa, vidaDo, vidaExtra,
+  ATIVS, INT, HUMOR, CORES, danoDos, diasEntre, partes, hoje, somaDias, semanaDe, faltamDias, chefaoDa, vidaDo, vidaExtra,
   calcXp, kcalDe, nivelDe, provocacao
 } from './jogo.js';
 
@@ -51,9 +52,10 @@ const S = {
 const desligar = () => { S.ouvintes.forEach(f => f()); S.ouvintes = []; };
 
 // ---------- navegação entre telas ----------
-const TELAS_JOGO = ['inicio', 'registrar', 'mural', 'grupo', 'perfil'];
+const TELAS_JOGO = ['inicio', 'registrar', 'rapido', 'mural', 'grupo', 'perfil'];
 function ir(tela, semHistorico) {
-  if (tela === 'registrar' && !souJogador()) tela = 'inicio';
+  if ((tela === 'registrar' || tela === 'rapido') && !souJogador()) tela = 'inicio';
+  if (S.tela === 'rapido' && tela !== 'rapido') pararRapido(true);
   S.tela = tela;
   document.querySelectorAll('.tela').forEach(s => s.classList.toggle('on', s.id === 't-' + tela));
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.ir === tela));
@@ -104,14 +106,24 @@ function desenhar() {
   const eu = S.user && S.membros[S.user.uid];
   $('eu').innerHTML = S.perfil && S.grupo ? `<span>${esc(S.perfil.nome)}${eu ? ' · nível ' + nivelDe(eu.xpTotal) : ''}</span>` + avatar(eu || { ...S.perfil, cor: corDe(S.user.uid) }, 'p') : '';
   $('navMais').style.visibility = souJogador() ? '' : 'hidden';
-  ({ inicio: desenharInicio, registrar: desenharRegistrar, mural: desenharMural, grupo: desenharGrupo, perfil: desenharPerfil, cadastro: desenharCadastro })[S.tela]?.();
+  ({ inicio: desenharInicio, rapido: desenharRapido, registrar: desenharRegistrar, mural: desenharMural, grupo: desenharGrupo, perfil: desenharPerfil, cadastro: desenharCadastro })[S.tela]?.();
 }
 
 function desenharInicio() {
   if (!S.grupo) return;
   const st = estadoSemana(), resta = Math.max(0, st.vida - st.dano), eu = S.membros[S.user.uid];
   $('blocoHumor').classList.toggle('oculto', !eu);
-  $('btnRegistrar').classList.toggle('oculto', !eu);
+  $('botoesTreino').classList.toggle('oculto', !eu);
+  const ban = [], treinouHoje = S.treinos.some(t => t.uid === S.user.uid && t.dia === st.dia);
+  const cut = S.perfil?.cutucadoPor;
+  if (eu && cut?.dia === st.dia && !treinouHoje) ban.push(`<div class="banner cut"><span>👉 <b>${esc(cut.nome)}</b> te cutucou: bora treinar hoje?</span><button data-ir="rapido">10 min agora</button></div>`);
+  const hojeQuem = new Set(S.treinos.filter(t => t.dia === st.dia).map(t => t.uid));
+  if (Object.keys(S.membros).length >= 2) ban.push(hojeQuem.size >= 2
+    ? `<div class="banner combo"><span>🔥 <b>COMBO de hoje!</b> ${hojeQuem.size} pessoas treinaram: todo dano de hoje vale +20%.</span></div>`
+    : `<div class="banner combo"><span>⚡ ${hojeQuem.size === 1 ? 'Falta só mais 1 pessoa treinar hoje' : 'Se 2 pessoas treinarem hoje'} para liberar o <b>COMBO</b>: +20% de dano para todos.</span></div>`);
+  $('banners').innerHTML = ban.join('');
+  $('verDomingo').classList.toggle('oculto', !janelaDomingo() || ((S.grupo.inicio || hoje()) >= somaDias(semanaFechada(), 5) && !S.treinos.some(t => t.semana === semanaFechada())));
+  checarBau(st); checarDomingo();
   $('avisoDono').classList.toggle('oculto', !!eu);
   if (eu) $('humor').innerHTML = HUMOR.map(h => `<button data-h="${h[0]}" class="${eu.humorDia === st.dia && eu.humor === h[0] ? 'on' : ''}"><span>${h[0]}</span>${h[1]}</button>`).join('');
   $('bossNome').textContent = st.c.nome + (st.temporada > 1 ? ` · temporada ${st.temporada}` : '');
@@ -158,13 +170,17 @@ function quando(t) {
 }
 function desenharMural() {
   const lista = [...S.treinos].sort((a, b) => (b.criadoEm?.toMillis?.() || Date.now()) - (a.criadoEm?.toMillis?.() || Date.now())).slice(0, 40);
+  const quemDia = {}; S.treinos.forEach(t => { (quemDia[t.dia] ||= new Set()).add(t.uid); });
+  const combos = new Set(Object.keys(quemDia).filter(d => quemDia[d].size >= 2));
   $('mural').innerHTML = lista.length ? lista.map(t => {
     const m = S.membros[t.uid] || { nome: t.nome, cor: '#999' };
     const ativ = (ATIVS.find(a => a.id === t.ativ) || { nome: 'treino' }).nome.toLowerCase();
     const rs = t.reacoes || {}, minha = rs[S.user.uid];
     const cont = e => Object.values(rs).filter(x => x === e).length;
     return `<div class="post">${avatar(m)}<div>
-      <p><b>${esc(m.nome)}</b> fez ${t.min} min de ${esc(ativ)} (${INT[t.int]?.nome || ''}) · +${t.xp} XP</p><small>${quando(t)}</small>
+      <p><b>${esc(m.nome)}</b> fez ${t.min} min de ${t.rapido ? 'treino rápido em casa' : esc(ativ)} (${INT[t.int]?.nome || ''}) · +${t.xp} XP</p><small>${quando(t)}</small>
+      <div>${t.voltou ? '<span class="selo">🔁 Voltou pro ringue!</span>' : ''}${t.rapido ? '<span class="selo">⚡ 10 min em casa</span>' : ''}${combos.has(t.dia) ? '<span class="selo">🔥 dia de COMBO</span>' : ''}</div>
+      ${fotoOk(t.foto) ? `<img class="fotoTreino" src="${t.foto}" alt="Foto do treino de ${esc(m.nome)}" loading="lazy">` : ''}
       <div class="reac">${['👏', '💪', '🔥'].map(e => `<button data-m="${esc(t.id)}" data-e="${e}" class="${minha === e ? 'on' : ''}" ${t.uid === S.user.uid ? 'disabled' : ''}>${e} ${cont(e)}</button>`).join('')}</div>
     </div></div>`;
   }).join('') : '<p class="vazio">Nenhum treino nos últimos 14 dias. O primeiro a treinar inaugura o mural!</p>';
@@ -191,10 +207,13 @@ function desenharGrupo() {
   $('grupoSub').textContent = `${ent.length} participante${ent.length === 1 ? '' : 's'} · sem limite de participantes`;
   $('membros').innerHTML = ent.sort((a, b) => (st.porPessoa[b[0]] || 0) - (st.porPessoa[a[0]] || 0)).map(([u, m]) => {
     const n = st.treinosSemana.filter(t => t.uid === u).length;
-    return `<div class="membro">${avatar(m)}<div class="t"><b>${esc(m.nome)}</b><br><small>${n} treino${n === 1 ? '' : 's'} na semana · nível ${nivelDe(m.xpTotal)}</small></div><b>${st.porPessoa[u] || 0} XP</b></div>`;
+    const treinou = S.treinos.some(t => t.uid === u && t.dia === st.dia), jaCutuquei = S.perfil?.cutucadas?.[u] === st.dia;
+    const botao = u !== S.user.uid && souJogador() && !treinou ? `<button class="cutucar" data-cutucar="${esc(u)}" ${jaCutuquei ? 'disabled' : ''}>${jaCutuquei ? 'Cutucado ✔' : '👉 Cutucar'}</button>` : treinou ? '<span class="selo">treinou hoje ✔</span>' : '';
+    return `<div class="membro">${avatar(m)}<div class="t"><b>${esc(m.nome)}</b><br><small>${n} treino${n === 1 ? '' : 's'} na semana · ${st.porPessoa[u] || 0} de dano · nível ${nivelDe(m.xpTotal)}</small></div>${botao}</div>`;
   }).join('') || '<p class="vazio">Ainda ninguém. Mande o código abaixo.</p>';
   const d = destaques(st);
   $('dest').innerHTML = d.length ? d.map(x => `<div><b>${x[0]}</b><span>${esc(x[1])}</span></div>`).join('') : '<p class="vazio">Os destaques aparecem depois dos primeiros treinos da semana.</p>';
+  desenharEstante(st);
   $('codigo').textContent = S.grupo.codigo;
   $('linkApp').textContent = LINK_APP;
 }
@@ -414,22 +433,26 @@ $('criarGrupo').onclick = async () => {
 // =====================================================================
 // REGISTRAR TREINO + A PANCADA
 // =====================================================================
-async function salvarTreino() {
+async function salvarTreino() { return registrarTreino({ ativ: S.sel.ativ, min: S.sel.min, int: S.sel.int, foto: S.fotoTreino || '' }); }
+async function registrarTreino({ ativ, min, int, foto = '', rapido = '' }) {
   if (S.salvando) return; S.salvando = true; $('salvar').disabled = true;
-  const s = S.sel, st = estadoSemana(), r = calcXp(s.ativ, s.min, s.int, ctxXp());
+  const st = estadoSemana(), r = calcXp(ativ, min, int, { ...ctxXp(), rapido: !!rapido && min >= 10 }), eu = S.membros[S.user.uid] || {};
   const jaHoje = S.treinos.some(t => t.uid === S.user.uid && t.dia === st.dia);
+  const voltou = !!eu.ultimoTreino && diasEntre(eu.ultimoTreino, st.dia) >= 3;
   const cena = S.perfil.cena || 'auto';
-  const completa = cena === 'completa' || (cena === 'auto' && (s.int === 'puxada' || r.xp >= 60 || !jaHoje));
+  const completa = cena === 'completa' || (cena === 'auto' && (int === 'puxada' || r.xp >= 60 || !jaHoje));
   try {
     const b = writeBatch(db);
     b.set(doc(collection(db, 'grupos', S.grupo.id, 'treinos')), {
-      uid: S.user.uid, nome: S.perfil.nome, ativ: s.ativ, min: s.min, int: s.int, xp: r.xp, bonus: r.bonus,
-      dia: st.dia, semana: st.semana, reacoes: {}, criadoEm: serverTimestamp()
+      uid: S.user.uid, nome: S.perfil.nome, ativ, min, int, xp: r.xp, bonus: r.bonus, foto: fotoOk(foto) ? foto : '',
+      rapido, voltou, dia: st.dia, semana: st.semana, reacoes: {}, criadoEm: serverTimestamp()
     });
     b.update(doc(db, 'grupos', S.grupo.id, 'membros', S.user.uid), { ultimoTreino: st.dia, xpTotal: increment(r.xp) });
     const dano = Math.min(r.xp, st.dd.restanteHoje(S.user.uid, st.dia));
     const pc = b.commit(); // grava; o celular mostra na hora mesmo sem internet e sincroniza depois
+    S.fotoTreino = null; $('addFotoTxt').textContent = '📷 Foto do treino (opcional)';
     ir('inicio');
+    if (voltou) setTimeout(() => aviso('Voltou pro ringue! 👏 O grupo vai ser avisado.'), completa ? 2700 : 1000);
     if (dano <= 0) aviso(`+${r.xp} XP! O chefão já levou o máximo de hoje de você. Amanhã tem mais 💪`);
     else completa ? pancada(dano, st) : pancadaCurta(dano);
     await pc;
@@ -482,6 +505,11 @@ function pancada(xp, st) {
   clearTimeout(fecharRingue); fecharRingue = setTimeout(sairRingue, 2600);
 }
 function sairRingue() { $('ringue').classList.remove('on'); $('ringue').setAttribute('aria-hidden', 'true'); desenhar(); }
+function confete() {
+  const c = $('confete'), cores = ['#ff4d2e', '#ffd23f', '#2b59ff', '#16a34a', '#c026d3'];
+  c.innerHTML = Array.from({ length: 70 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${cores[i % 5]};animation-delay:${Math.random() * .8}s;animation-duration:${2 + Math.random() * 1.5}s"></i>`).join('');
+  setTimeout(() => { c.innerHTML = ''; }, 4200);
+}
 $('ringue').addEventListener('click', () => { clearTimeout(fecharRingue); sairRingue(); });
 function pancadaCurta(xp) {
   const st = estadoSemana();
@@ -579,6 +607,168 @@ $('apagar').onclick = async () => {
 };
 
 // =====================================================================
+// TREINO RÁPIDO DE 10 MINUTOS (rodízio de rotinas)
+// =====================================================================
+const R = { rotina: null, idx: 0, fase: 'trab', resta: TRABALHO, timer: null, pausado: false, feito: 0, wake: null };
+function desenharRapido() {
+  if (!R.rotina) R.rotina = rotinaDoDia(hoje(), S.user.uid);
+  if (R.timer || R.pausado) return;
+  $('rapEscolha').classList.remove('oculto'); $('rapRodando').classList.add('oculto');
+  $('rapNome').textContent = R.rotina.nome;
+  $('rapTipo').textContent = `${R.rotina.tipo} · intensidade ${INT[R.rotina.int].nome} · completo vale ${calcXp('funcional', 10, R.rotina.int, { ...ctxXp(), rapido: true }).xp} XP`;
+  $('rapLista').innerHTML = R.rotina.passos.map(id => `<li>${EXERCICIOS[id].emoji} ${EXERCICIOS[id].nome}</li>`).join('');
+}
+function falar(txt) {
+  try {
+    if (!$('rapVoz').checked || !('speechSynthesis' in window)) return;
+    speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt); u.lang = 'pt-BR'; u.rate = 1.05; speechSynthesis.speak(u);
+  } catch (e) { }
+}
+function bip(f = 880, dur = .12) {
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = f; g.gain.value = .15; o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + dur); } catch (e) { }
+}
+function mostrarPasso() {
+  const ex = EXERCICIOS[R.rotina.passos[R.idx]], prox = EXERCICIOS[R.rotina.passos[R.idx + 1]];
+  const trab = R.fase === 'trab';
+  $('rapFase').textContent = trab ? `Exercício ${R.idx + 1} de 10 · VAI!` : 'Descansa e respira';
+  $('rapEmoji').textContent = trab ? ex.emoji : '😮‍💨';
+  $('rapExer').textContent = trab ? ex.nome : (prox ? 'Próximo: ' + prox.nome : 'Último esforço feito!');
+  $('rapDica').textContent = trab ? ex.dica : (prox ? prox.dica : '');
+  $('rapTempo').textContent = R.resta; $('rapTempo').classList.toggle('desc', !trab);
+  $('rapProx').textContent = trab && prox ? 'Depois: ' + prox.nome : '';
+  $('rapBarra').style.width = (R.feito / ((TRABALHO + DESCANSO) * 10) * 100) + '%';
+}
+async function comecarRapido() {
+  R.idx = 0; R.fase = 'trab'; R.resta = TRABALHO; R.feito = 0; R.pausado = false;
+  $('rapEscolha').classList.add('oculto'); $('rapRodando').classList.remove('oculto'); $('rapPausa').textContent = 'Pausar';
+  try { R.wake = await navigator.wakeLock?.request('screen'); } catch (e) { }
+  bip(660); falar(`${R.rotina.nome}. Primeiro: ${EXERCICIOS[R.rotina.passos[0]].nome}. Vai!`);
+  mostrarPasso(); R.timer = setInterval(tique, 1000);
+}
+function tique() {
+  if (R.pausado) return;
+  R.resta--; R.feito++;
+  if (R.resta <= 3 && R.resta > 0) bip(R.fase === 'trab' ? 660 : 990, .08);
+  if (R.resta <= 0) {
+    if (R.fase === 'trab') {
+      if (R.idx === 9) return terminarRapido(true);
+      R.fase = 'desc'; R.resta = DESCANSO; bip(520, .25);
+      falar('Descansa. Próximo: ' + EXERCICIOS[R.rotina.passos[R.idx + 1]].nome);
+    } else {
+      R.idx++; R.fase = 'trab'; R.resta = TRABALHO; bip(990, .25); falar('Vai! ' + EXERCICIOS[R.rotina.passos[R.idx]].nome);
+    }
+  }
+  mostrarPasso();
+}
+function pararRapido(silencioso) {
+  clearInterval(R.timer); R.timer = null; R.pausado = false;
+  try { R.wake?.release(); speechSynthesis.cancel(); } catch (e) { } R.wake = null;
+  if (!silencioso) desenharRapido();
+}
+async function terminarRapido(completo) {
+  const minutos = completo ? 10 : Math.round(R.feito / 60);
+  pararRapido(true);
+  if (minutos < 3) { aviso('Treino encerrado. Menos de 3 minutos não conta, mas amanhã tem mais!'); R.timer = null; return ir('inicio'); }
+  falar(completo ? 'Treino completo! Agora vai lá bater no chefão!' : 'Boa! Vamos registrar o que você fez.');
+  confete();
+  await registrarTreino({ ativ: 'funcional', min: minutos, int: R.rotina.int, rapido: R.rotina.id });
+  R.rotina = null;
+}
+$('rapComecar').onclick = comecarRapido;
+$('rapTrocar').onclick = () => { const i = ROTINAS.indexOf(R.rotina); R.rotina = ROTINAS[(i + 1) % ROTINAS.length]; desenharRapido(); };
+$('rapPausa').onclick = () => { R.pausado = !R.pausado; $('rapPausa').textContent = R.pausado ? 'Continuar' : 'Pausar'; if (R.pausado) speechSynthesis?.cancel?.(); };
+$('rapParar').onclick = async () => {
+  R.pausado = true;
+  const min = Math.round(R.feito / 60);
+  if (await confirmar('Encerrar o treino?', min >= 3 ? `Você fez ${min} minutos. Eles vão contar no chefão.` : 'Com menos de 3 minutos o treino não é registrado.', 'Encerrar')) terminarRapido(false);
+  else { R.pausado = false; $('rapPausa').textContent = 'Pausar'; }
+};
+
+// ---------- foto opcional do treino (reduzida para caber de graça) ----------
+$('fotoTreinoIn').addEventListener('change', e => {
+  const arq = e.target.files[0]; if (!arq) return;
+  const img = new Image(), url = URL.createObjectURL(arq);
+  img.onload = () => {
+    const L = 480, k = Math.min(1, L / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    S.fotoTreino = c.toDataURL('image/jpeg', .7); URL.revokeObjectURL(url);
+    $('addFotoTxt').innerHTML = `<img src="${S.fotoTreino}" alt=""> Foto adicionada (toque para trocar)`;
+  };
+  img.onerror = () => aviso('Não consegui abrir essa imagem.');
+  img.src = url;
+});
+
+// =====================================================================
+// TROFÉUS, BAÚ E FECHAMENTO DE DOMINGO
+// =====================================================================
+const guardado = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } } };
+function desenharEstante(st) {
+  const lista = [...(S.grupo.trofeus || [])].sort((a, b) => b.semana.localeCompare(a.semana));
+  if (st.dano >= st.vida && !lista.some(t => t.semana === st.semana)) lista.unshift({ semana: st.semana, id: st.c.id, nome: st.c.nome, vencido: true });
+  $('estante').innerHTML = lista.length ? lista.map(t => {
+    const c = CHEFOES.find(x => x.id === t.id) || CHEFOES[0];
+    const data = t.semana.split('-').reverse().slice(0, 2).join('/');
+    return `<div class="trofeu ${t.vencido ? '' : 'perdeu'}">${monstro(t.vencido ? 1 : 0, false, t.vencido ? 6 : 0, c).replace('class="m"', '')}<b>${esc(t.nome)}</b>${t.vencido ? '🏆 derrotado' : '💨 escapou'} · semana de ${data}</div>`;
+  }).join('') : '<p class="vazio">A estante está vazia. Derrotem o chefão desta semana para ganhar o primeiro troféu!</p>';
+}
+function abrirCena(id) { const c = $(id); c.classList.add('on'); c.setAttribute('aria-hidden', 'false'); }
+function fecharCena(id) { const c = $(id); c.classList.remove('on'); c.setAttribute('aria-hidden', 'true'); }
+function checarBau(st) {
+  if (!S.grupo || st.dano < st.vida || $('ringue').classList.contains('on')) return;
+  const k = `bau-${S.grupo.id}-${st.semana}-${S.user.uid}`;
+  if (guardado.get(k)) return;
+  guardado.set(k, '1');
+  setTimeout(() => {
+    $('bauTit').textContent = `Vocês derrotaram o ${st.c.nome}!`;
+    $('bauTxt').textContent = 'Toque no baú do grupo para abrir.';
+    $('bau').classList.remove('aberto'); $('bauPremio').classList.add('oculto');
+    $('bauTrofeu').innerHTML = monstro(1, false, 6, st.c);
+    $('bauNome').textContent = `🏆 Troféu: ${st.c.nome}`;
+    $('bauObs').textContent = `Ele já está na estante do grupo. "${st.c.derrota.replace(/\{o\}/g, S.perfil?.gen || 'a')}" Segunda vem o próximo chefão.`;
+    abrirCena('cenaBau');
+  }, 600);
+}
+$('bau').onclick = () => { if ($('bau').classList.contains('aberto')) return; $('bau').classList.add('aberto'); somPorrada(); confete(); setTimeout(() => { $('bauPremio').classList.remove('oculto'); $('bauTxt').textContent = 'O baú se abriu!'; }, 600); };
+$('bauFechar').onclick = () => fecharCena('cenaBau');
+
+// Fechamento: domingo a partir das 18h até segunda ao meio-dia.
+function janelaDomingo() { const p = partes(); return (p.dow === 7 && p.hora >= 18) || (p.dow === 1 && p.hora < 12); }
+function semanaFechada() { const p = partes(); return p.dow === 1 ? somaDias(semanaDe(p.dia), -7) : semanaDe(p.dia); }
+function abrirDomingo() {
+  if (!S.grupo) return;
+  const sem = semanaFechada(), { n, c } = chefaoDa(S.grupo.inicio || hoje(), sem);
+  const doSem = S.treinos.filter(t => t.semana === sem), dd = danoDos(doSem);
+  const jog = Object.keys(S.membros).length, vida = vidaDo(jog, n) + vidaExtra(c, vidaDo(jog, n), doSem, sem, somaDias(sem, 7));
+  const venceu = dd.total >= vida, meus = doSem.filter(t => t.uid === S.user.uid).length;
+  const top = Object.entries(S.membros).map(([u, m]) => [m.nome, doSem.filter(t => t.uid === u).length]).sort((a, b) => b[1] - a[1])[0];
+  const fr = dd.total / vida;
+  $('domTit').textContent = venceu ? `A família derrotou o ${c.nome}! 🏆` : fr >= .7 ? `O ${c.nome} escapou… por pouco!` : `O ${c.nome} escapou desta vez`;
+  $('domMonstro').innerHTML = monstro(venceu ? 1 : Math.min(1, dd.total / vida), false, Math.min(6, doSem.length), c);
+  $('domResumo').textContent = `Nesta semana o grupo fez ${doSem.length} treino${doSem.length === 1 ? '' : 's'} e tirou ${Math.min(dd.total, vida)} de ${vida} de vida.` +
+    (souJogador() ? ` Você treinou ${meus} vez${meus === 1 ? '' : 'es'}.` : '') + (top && top[1] ? ` Mais constante: ${top[0]}.` : '');
+  $('domMsg').textContent = mensagemDomingo(sem).replace(/\(a\)|\(o\)/g, '');
+  abrirCena('cenaDomingo'); if (venceu) confete();
+}
+function checarDomingo() {
+  if (!janelaDomingo() || !S.grupo || $('ringue').classList.contains('on') || $('cenaBau').classList.contains('on')) return;
+  // Grupo criado na própria semana que está fechando e sem nenhum treino: não há o que fechar.
+  if ((S.grupo.inicio || hoje()) >= somaDias(semanaFechada(), 5) && !S.treinos.some(t => t.semana === semanaFechada())) return;
+  const k = `dom-${S.grupo.id}-${semanaFechada()}-${S.user.uid}`;
+  if (guardado.get(k)) return; guardado.set(k, '1');
+  setTimeout(abrirDomingo, 800);
+}
+$('verDomingo').onclick = abrirDomingo;
+$('domOuvir').onclick = () => {
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance($('domTit').textContent + '. ' + $('domResumo').textContent + '. ' + $('domMsg').textContent);
+    u.lang = 'pt-BR'; u.rate = .98; speechSynthesis.speak(u);
+  } catch (e) { aviso('Este celular não tem voz disponível.'); }
+};
+$('domFechar').onclick = () => { try { speechSynthesis.cancel(); } catch (e) { } fecharCena('cenaDomingo'); };
+
+// =====================================================================
 // CLIQUES GERAIS
 // =====================================================================
 document.addEventListener('click', async e => {
@@ -605,6 +795,12 @@ document.addEventListener('click', async e => {
     return;
   }
   if (b.id === 'salvar') return salvarTreino();
+  if (b.dataset.cutucar) {
+    const alvo = b.dataset.cutucar, m = S.membros[alvo]; b.disabled = true;
+    try { await updateDoc(doc(db, 'users', S.user.uid), { ['cutucadas.' + alvo]: hoje() }); aviso(`Você cutucou ${m?.nome || ''} 👉 A notificação chega em alguns minutos.`); }
+    catch (err) { b.disabled = false; aviso('Não consegui cutucar. Confira a internet.'); }
+    return;
+  }
   if (b.id === 'copiarConvite') {
     const txt = `Bora treinar comigo! 💪 Baixe o app: ${LINK_APP} e use o código ${S.grupo.codigo} para entrar no grupo ${S.grupo.nome}.`;
     try { await navigator.clipboard.writeText(txt); aviso('Convite copiado. Cole no WhatsApp ✔'); }

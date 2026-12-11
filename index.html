@@ -181,6 +181,52 @@ nav button.mais svg{width:40px;height:40px;color:#fff;background:var(--acc);bord
 .reac button:disabled{opacity:.55;cursor:default}
 a{color:var(--xp)}
 
+/* ---- treino rápido, banners, baú, domingo ---- */
+.btn.raio{background:linear-gradient(90deg,#ff4d2e,#ff8a3d)}
+.banner{border-radius:14px;padding:12px 14px;margin-top:10px;font-size:15px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.banner.cut{background:color-mix(in srgb,var(--xp) 14%,var(--zone))}
+.banner.combo{background:color-mix(in srgb,#ffd23f 28%,var(--zone))}
+.banner button{min-height:40px;border:0;border-radius:10px;background:var(--acc);color:#fff;font:600 14px Inter;padding:0 14px;cursor:pointer}
+.rot{background:var(--zone);border-radius:16px;padding:14px;margin-top:8px}
+.rot ol{margin:8px 0 0;padding-left:22px;font-size:15px}.rot li{padding:2px 0}
+.relogio{text-align:center;padding:10px 0}
+.relogio .em{font-size:72px;line-height:1.1}
+.relogio .nm{font:800 28px/1.15 'Baloo 2';margin:6px 0 2px}
+.relogio .dc{color:var(--muted);font-size:15px;min-height:44px}
+.relogio .tm{font:800 84px/1 'Baloo 2';color:var(--acc);font-variant-numeric:tabular-nums}
+.relogio .tm.desc{color:var(--ok)}
+.relogio .fase{font:800 20px 'Baloo 2';letter-spacing:.02em}
+.relogio .prox{color:var(--muted);font-size:14px;margin-top:6px}
+.progresso{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin:14px 0}
+.progresso i{display:block;height:100%;background:var(--acc);width:0;transition:width .4s}
+.fotoTreino{display:block;width:100%;max-height:340px;object-fit:cover;border-radius:12px;margin-top:8px}
+.selo{display:inline-block;font:600 12px Inter;border-radius:10px;padding:2px 8px;margin:4px 6px 0 0;background:var(--zone)}
+.addFoto{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:2px dashed var(--line);border-radius:14px;margin-top:14px;cursor:pointer;color:var(--muted);font:600 15px Inter;position:relative}
+.addFoto input{position:absolute;opacity:0;width:1px;height:1px}
+.addFoto img{height:40px;width:40px;object-fit:cover;border-radius:8px}
+.cutucar{min-height:38px;border-radius:19px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 13px Inter;padding:0 12px;cursor:pointer}
+.cutucar:disabled{opacity:.5}
+.estante{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.trofeu{background:#1c1f26;color:#fff;border-radius:14px;padding:8px;text-align:center;font-size:13px}
+.trofeu svg{width:100%;height:70px}
+.trofeu b{display:block;font:800 15px 'Baloo 2'}
+.trofeu.perdeu{opacity:.55}
+.cena{position:fixed;inset:0;z-index:25;display:none;place-items:center;background:rgba(10,12,16,.88);color:#fff;overflow:auto;padding:18px}
+.cena.on{display:grid;animation:fundo .3s}
+.cena .cx{max-width:420px;width:100%;text-align:center}
+.cena h2{color:#fff;font-size:30px}
+.cena p{font-size:17px;line-height:1.5}
+.cena .grande{font:800 22px/1.3 'Baloo 2';color:#ffd23f}
+.cena .btn{max-width:420px}
+.bau{width:220px;height:190px;margin:10px auto;cursor:pointer;display:block}
+.bau .tampa{transform-origin:40px 78px;transition:transform .7s cubic-bezier(.2,1.6,.4,1)}
+.bau.aberto .tampa{transform:rotate(-28deg) translateY(-14px)}
+.bau .brilho{opacity:0;transition:opacity .5s .3s}.bau.aberto .brilho{opacity:1}
+.confete{position:fixed;inset:0;pointer-events:none;z-index:26}
+.confete i{position:absolute;top:-20px;width:10px;height:16px;border-radius:3px;animation:cai 2.6s linear forwards}
+@keyframes cai{to{transform:translateY(110vh) rotate(720deg)}}
+@media(prefers-reduced-motion:reduce){.confete{display:none}.bau .tampa{transition:none}}
+
 </style>
 </head>
 <body>
@@ -263,8 +309,38 @@ a{color:var(--xp)}
       <div class="box"><b id="corrN">0</b><span>dias de corrente do grupo</span><div class="corrente" id="corr"></div></div>
       <div class="box"><b id="meuXp">0</b><span id="meuXpTxt">seu XP na semana</span></div>
     </div>
+    <div id="banners"></div>
     <div class="dono oculto" id="avisoDono">Você é o dono do grupo e não joga: aqui você acompanha tudo, sem registrar treinos.</div>
-    <button class="btn" data-ir="registrar" id="btnRegistrar">Registrar treino</button>
+    <div id="botoesTreino">
+      <button class="btn raio" data-ir="rapido">⚡ Treino rápido de 10 min em casa</button>
+      <button class="btn sec" data-ir="registrar" id="btnRegistrar">Registrar outro treino</button>
+    </div>
+    <button class="btn sec oculto" id="verDomingo">🏁 Ver o fechamento da semana</button>
+  </section>
+
+  <!-- TREINO RÁPIDO -->
+  <section class="tela" id="t-rapido">
+    <div id="rapEscolha">
+      <h2>Treino rápido de hoje</h2>
+      <p class="sub">10 minutos, sem equipamento: 40 segundos de exercício e 20 de descanso. Cada dia vem uma rotina diferente.</p>
+      <div class="rot"><b id="rapNome"></b> · <span class="mini" id="rapTipo"></span><ol id="rapLista"></ol></div>
+      <button class="btn sec" id="rapTrocar">Trocar por outra rotina</button>
+      <button class="btn raio" id="rapComecar">Começar</button>
+      <p class="mini" style="margin-top:10px">Sentiu dor, tontura ou falta de ar forte? Pare e descanse. Faça cada movimento no seu ritmo: devagar também vale.</p>
+    </div>
+    <div id="rapRodando" class="oculto">
+      <div class="progresso"><i id="rapBarra"></i></div>
+      <div class="relogio">
+        <div class="fase" id="rapFase"></div>
+        <div class="em" id="rapEmoji"></div>
+        <div class="nm" id="rapExer"></div>
+        <div class="dc" id="rapDica"></div>
+        <div class="tm" id="rapTempo"></div>
+        <div class="prox" id="rapProx"></div>
+      </div>
+      <div class="grid2"><button class="btn sec" id="rapPausa">Pausar</button><button class="btn sec" id="rapParar">Encerrar</button></div>
+      <div class="switch" style="margin-top:8px"><span>Voz falando os exercícios</span><input type="checkbox" id="rapVoz" checked></div>
+    </div>
   </section>
 
   <!-- REGISTRAR -->
@@ -285,6 +361,7 @@ a{color:var(--xp)}
     </div>
     <p class="mini" id="pDano" style="text-align:center;margin:8px 0 0"></p>
     <p class="bonus" id="pBonus"></p>
+    <label class="addFoto" id="addFoto"><span id="addFotoTxt">📷 Foto do treino (opcional)</span><input type="file" accept="image/*" id="fotoTreinoIn"></label>
     <button class="btn" id="salvar">Bater no chefão!</button>
   </section>
 
@@ -302,6 +379,9 @@ a{color:var(--xp)}
     <div id="membros"></div>
     <h2>Destaques da semana</h2>
     <div class="dest" id="dest"></div>
+    <h2>Estante de troféus</h2>
+    <p class="sub">Cada chefão derrotado vira um troféu do grupo.</p>
+    <div class="estante" id="estante"></div>
     <h2>Convidar</h2>
     <p class="sub">Quem tiver este código entra no grupo pelo app. Mande junto o link: <span id="linkApp"></span></p>
     <div class="codigo" id="codigo"></div>
@@ -369,6 +449,29 @@ a{color:var(--xp)}
     <div class="grid2"><button class="btn sec" id="confNao">Cancelar</button><button class="btn" id="confSim">Confirmar</button></div>
   </div>
 </div>
+<div class="cena" id="cenaBau" aria-hidden="true"><div class="cx">
+  <h2 id="bauTit">Vocês derrotaram o chefão!</h2>
+  <p id="bauTxt">Toque no baú para abrir.</p>
+  <svg class="bau" id="bau" viewBox="0 0 220 190" role="img" aria-label="Baú do grupo">
+    <g class="brilho"><circle cx="110" cy="70" r="70" fill="#ffd23f" opacity=".25"/><path d="M110 10 L116 50 L156 40 L122 62 L150 92 L112 74 L104 114 L98 74 L60 92 L88 62 L54 40 L94 50 Z" fill="#ffe680" opacity=".8"/></g>
+    <rect x="30" y="90" width="160" height="86" rx="10" fill="#8a5a2b"/><rect x="30" y="122" width="160" height="10" fill="#6b431f"/>
+    <rect x="98" y="112" width="24" height="30" rx="4" fill="#ffd23f"/>
+    <g class="tampa"><path d="M30 92 Q30 50 110 50 Q190 50 190 92 Z" fill="#a46a33"/><rect x="30" y="84" width="160" height="10" fill="#6b431f"/></g>
+  </svg>
+  <div id="bauPremio" class="oculto"><div id="bauTrofeu" style="max-width:260px;margin:0 auto"></div><p class="grande" id="bauNome"></p><p id="bauObs"></p></div>
+  <button class="btn" id="bauFechar">Fechar</button>
+</div></div>
+
+<div class="cena" id="cenaDomingo" aria-hidden="true"><div class="cx">
+  <p class="mini" style="color:#ccc">Fechamento da semana</p>
+  <h2 id="domTit"></h2>
+  <div id="domMonstro" style="max-width:300px;margin:0 auto"></div>
+  <p id="domResumo"></p>
+  <p class="grande" id="domMsg"></p>
+  <button class="btn" id="domOuvir">🔊 Ouvir a mensagem</button>
+  <button class="btn sec" id="domFechar">Bora pra próxima semana!</button>
+</div></div>
+<div class="confete" id="confete"></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script type="module" src="js/app.js"></script>
