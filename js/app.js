@@ -177,8 +177,8 @@ function destaques(st) {
   const top = ent.map(([u, m]) => [m, cont(u)]).sort((a, b) => b[1] - a[1])[0];
   if (top[1] > 0) r.push(['Mais constante', `${top[0].nome} · ${top[1]} treino${top[1] > 1 ? 's' : ''}`]);
   const xpPassada = u => S.treinos.filter(t => t.uid === u && t.semana === passada).reduce((s, t) => s + t.xp, 0);
-  const evo = ent.map(([u, m]) => [m, (st.porPessoa[u] || 0) - xpPassada(u)]).sort((a, b) => b[1] - a[1])[0];
-  if (evo[1] > 0) r.push(['Maior evolução', `${evo[0].nome} · +${evo[1]} XP vs semana passada`]);
+  const evo = ent.filter(([u]) => xpPassada(u) > 0).map(([u, m]) => [m, (st.porPessoa[u] || 0) - xpPassada(u)]).sort((a, b) => b[1] - a[1])[0];
+  if (evo && evo[1] > 0) r.push(['Maior evolução', `${evo[0].nome} · +${evo[1]} XP vs semana passada`]);
   const animou = {}; st.treinosSemana.forEach(t => Object.keys(t.reacoes || {}).forEach(u => { animou[u] = (animou[u] || 0) + 1; }));
   const an = Object.entries(animou).filter(([u]) => S.membros[u]).sort((a, b) => b[1] - a[1])[0];
   if (an) r.push(['Quem mais animou', `${S.membros[an[0]].nome} · ${an[1]} reações`]);
@@ -296,8 +296,13 @@ getRedirectResult(auth).catch(err => { $('lErro').textContent = erroTxt(err); })
 // =====================================================================
 // QUANDO ALGUÉM ENTRA OU SAI
 // =====================================================================
+let inicioCarregado = false;
 onAuthStateChanged(auth, user => {
   desligar(); S.user = user; S.perfil = null; S.grupo = null; S.membros = {}; S.treinos = [];
+  // Limpa o que ficou da pessoa anterior (celular compartilhado).
+  ['cNome', 'cIdade', 'cPeso', 'gCodigo', 'gNome', 'lSenha'].forEach(id => { $(id).value = ''; });
+  $('cOk').checked = false; S.gen = null; S.fotoNova = null;
+  if (inicioCarregado) history.replaceState(null, '', location.pathname); inicioCarregado = true;
   if (!user) { $('eu').innerHTML = ''; return ir('entrar'); }
   $('msgCarregando').textContent = 'Abrindo o seu perfil…'; ir('carregando');
   // Ouve o próprio perfil: quando ele muda, o app se reorganiza.
