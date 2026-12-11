@@ -226,9 +226,20 @@ function desenharPerfil() {
   const obj = S.perfil?.objetivo || 'perder';
   document.querySelectorAll('#objPerf button').forEach(b => b.classList.toggle('on', b.dataset.obj === obj));
   $('dicas').innerHTML = OBJETIVOS[obj].dicas.map(d => `<li>${esc(d)}</li>`).join('');
+  // Resumos que aparecem na linha de cada tópico fechado
+  const dm = d => d.slice(8) + '/' + d.slice(5, 7);
+  const ps = S.medidas.pesagens.slice(-1)[0], cs = S.medidas.calcas.slice(-1)[0];
+  const bs = [...(S.medidas.bio || [])].sort((a, b) => a.data.localeCompare(b.data)).slice(-1)[0];
+  $('rs-objetivo').textContent = OBJETIVOS[obj].curto;
+  $('rs-peso').textContent = ps ? `${String(ps.kg).replace('.', ',')} kg · ${dm(ps.d)}` : 'sem registro';
+  $('rs-calca').textContent = cs ? `${cs.n} · ${MES[+cs.m.slice(5) - 1]}` : 'sem registro';
+  $('rs-bio').textContent = bs ? `${dm(bs.data)}${bs.gordura != null ? ' · gordura ' + String(bs.gordura).replace('.', ',') + '%' : ''}` : 'sem registro';
+  $('rs-lembrete').textContent = S.perfil?.push?.ativo ? 'ligado · ' + (S.perfil.push.hora || '18:30') : 'desligado';
+  $('rs-cena').textContent = { auto: 'automática', completa: 'sempre completa', curta: 'sempre curta' }[S.perfil?.cena || 'auto'];
   if (eu) { desenharGrafico(); desenharCalcas(); desenharBio(); }
   const st = estadoSemana();
   const kcal = st.treinosSemana.filter(t => t.uid === S.user.uid).reduce((s, t) => s + kcalDe(t.ativ, t.min, t.int, S.perfil?.peso, S.perfil?.idade), 0);
+  $('rs-kcal').textContent = S.perfil?.peso ? `≈ ${kcal} kcal` : 'informe o peso';
   $('kcalSemana').textContent = S.perfil?.peso ? `≈ ${kcal} kcal gastas em treinos nesta semana (estimativa, pode variar 20 a 30%).` : 'Informe seu peso em "Editar perfil" para ver a estimativa de calorias.';
   document.querySelectorAll('#cena button').forEach(b => b.classList.toggle('on', b.dataset.c === (S.perfil?.cena || 'auto')));
   const p = S.perfil?.push;
@@ -832,10 +843,13 @@ $('bioPdf').addEventListener('change', async e => {
   const arq = e.target.files[0]; if (!arq) return;
   $('bioPdfTxt').textContent = '📄 ' + arq.name; $('bioPdfMsg').textContent = 'Lendo o PDF…';
   try {
-    const achou = extrairCampos(await textoDoPdf(arq)), n = bioIds.filter(id => achou[id] != null).length;
+    const texto = await textoDoPdf(arq); S.bioTexto = texto;
+    const achou = extrairCampos(texto), n = bioIds.filter(id => achou[id] != null).length;
     bioIds.forEach(id => { if (achou[id] != null) $('bio-' + id).value = String(achou[id]).replace('.', ','); });
     if (achou.data) $('bio-data').value = achou.data;
-    $('bioPdfMsg').textContent = n ? `Li ${n} número${n > 1 ? 's' : ''} do PDF. Confira cada campo antes de salvar e complete o que faltar.` : 'Não consegui ler números neste PDF (pode ser uma imagem escaneada). Digite os valores abaixo.';
+    const faltam = ['gordura', 'musculo', 'agua'].filter(id => achou[id] == null).map(id => CAMPOS.find(c => c.id === id).nome.toLowerCase());
+    $('bioPdfMsg').innerHTML = (n ? `Li ${n} número${n > 1 ? 's' : ''} do PDF. Confira cada campo antes de salvar e complete o que faltar.` : 'Não consegui ler números neste PDF (pode ser uma imagem escaneada). Digite os valores abaixo.') +
+      (faltam.length && texto.trim() ? ` <button class="btn link" id="bioCopiaTexto" style="display:inline;min-height:0;margin:0;padding:0;font-size:13px">Não achei ${esc(faltam.join(', '))}: copiar o texto do PDF para mandar ao suporte</button>` : '');
   } catch (err) { console.error(err); $('bioPdfMsg').textContent = 'Não consegui abrir este PDF. Digite os valores abaixo.'; }
   e.target.value = '';
 });
@@ -850,11 +864,22 @@ $('bioSalvar').onclick = async () => {
   await salvarMedidas({ ...S.medidas, bio: lista }, jaTinha ? 'Bioimpedância do mês atualizada ✔' : 'Bioimpedância registrada. +20 XP por acompanhar ✔', !jaTinha);
 };
 document.addEventListener('click', async e => {
+  if (e.target.id === 'bioCopiaTexto') {
+    try { await navigator.clipboard.writeText((S.bioTexto || '').slice(0, 6000)); aviso('Texto copiado. Cole na conversa com o Claude.'); } catch (err) { aviso('Não consegui copiar.'); }
+    return;
+  }
   if (e.target.id !== 'bioApagar') return;
   if (!await confirmar('Apagar a última bioimpedância?', 'Use se registrou algo errado.', 'Apagar')) return;
   const lista = [...(S.medidas.bio || [])].sort((a, b) => a.data.localeCompare(b.data)).slice(0, -1);
   await salvarMedidas({ ...S.medidas, bio: lista }, 'Registro apagado.', false);
 });
+
+// Perfil em tópicos: abrir um fecha os outros; ao abrir, redesenha os gráficos.
+document.querySelectorAll('.topico').forEach(d => d.addEventListener('toggle', () => {
+  if (!d.open) return;
+  document.querySelectorAll('.topico[open]').forEach(o => { if (o !== d) o.open = false; });
+  requestAnimationFrame(() => { desenharGrafico(); if (d.dataset.t === 'bio') desenharBio(); d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+}));
 
 // =====================================================================
 // CLIQUES GERAIS

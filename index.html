@@ -180,6 +180,18 @@ nav button.mais svg{width:40px;height:40px;color:#fff;background:var(--acc);bord
 .switch input{width:22px;height:22px}
 .reac button:disabled{opacity:.55;cursor:default}
 a{color:var(--xp)}
+.topicos{display:grid;gap:10px}
+.topico{background:var(--zone);border-radius:16px;overflow:hidden}
+.topico summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:58px;padding:10px 16px;cursor:pointer}
+.topico summary::-webkit-details-marker{display:none}
+.topico summary::after{content:"›";margin-left:auto;font:800 24px/1 'Baloo 2';color:var(--muted);transition:transform .2s}
+.topico[open] summary::after{transform:rotate(90deg)}
+.topico .ti{font:800 18px 'Baloo 2';flex:none}
+.topico .rs{color:var(--muted);font-size:13px;text-align:right;margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.topico .ct{padding:0 16px 16px;background:var(--bg);border-top:1px solid var(--line)}
+.topico .ct>.sub:first-child,.topico .ct>.seg:first-child{margin-top:12px}
+.topico .carta{background:var(--zone)}
+#blocoMedidas{display:grid;gap:10px}
 .biotab{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.biotab div{background:var(--bg);border-radius:12px;padding:8px 10px}.biotab b{font:800 20px 'Baloo 2';display:block}.biotab span{font-size:12px;color:var(--muted)}.biotab i{font-style:normal;font-size:13px;font-weight:600}
 
 /* ---- treino rápido, banners, baú, domingo ---- */
@@ -391,25 +403,28 @@ a{color:var(--xp)}
     <button class="btn sec" id="copiarConvite">Copiar convite</button>
   </section>
 
-  <!-- PERFIL -->
+  <!-- PERFIL: cada tópico abre ao tocar (um de cada vez) -->
   <section class="tela" id="t-perfil">
-    <div id="blocoObjetivo">
-      <h2>Seu objetivo</h2>
+    <h2>Seu perfil</h2>
+    <div class="topicos" id="topicos">
+      <div id="blocoObjetivo"><details class="topico" data-t="objetivo"><summary><span class="ti">🎯 Meu objetivo</span><span class="rs" id="rs-objetivo"></span></summary><div class="ct">
       <div class="seg" id="objPerf" style="grid-template-columns:minmax(0,1fr)"><button type="button" data-obj="perder">Perder peso / gordura</button><button type="button" data-obj="massa">Ganhar massa e perder gordura</button><button type="button" data-obj="saude">Manter o peso e ter saúde e disposição</button></div>
       <div class="carta"><h3>Dicas para o seu objetivo</h3><ul id="dicas" style="margin:6px 0 0;padding-left:20px"></ul><p class="mini" style="margin-top:8px">Dicas gerais. Para um plano de alimentação ou treino sob medida, procure nutricionista ou educador físico.</p></div>
-    </div>
-    <div id="blocoMedidas">
-      <h2>Seu peso, sem pressão</h2>
+    </div></details></div>
+      <div id="blocoMedidas">
+      <details class="topico" data-t="peso"><summary><span class="ti">⚖️ Peso</span><span class="rs" id="rs-peso"></span></summary><div class="ct">
       <p class="sub">Uma pesagem por semana, de manhã. O gráfico mostra a tendência (média de 4 semanas), não o número do dia. Só você vê.</p>
       <div class="fig"><svg id="graf"></svg></div>
       <div class="linha"><span>Pesagem desta semana (kg)</span><input type="text" id="peso" placeholder="78,4" inputmode="decimal"></div>
       <button class="btn sec" id="pesar">Registrar pesagem (+20 XP)</button>
-      <h2>Numeração da calça</h2>
+</div></details>
+      <details class="topico" data-t="calca"><summary><span class="ti">👖 Numeração da calça</span><span class="rs" id="rs-calca"></span></summary><div class="ct">
       <p class="sub">Uma vez por mês, com a mesma calça de referência. Muitas vezes a calça mostra o progresso antes da balança. Só você vê.</p>
       <div class="calcas" id="calcas"></div>
       <div class="linha"><span>Numeração deste mês</span><select id="calca"></select></div>
       <button class="btn sec" id="regCalca">Registrar numeração (+20 XP)</button>
-      <h2>Bioimpedância</h2>
+</div></details>
+      <details class="topico" data-t="bio"><summary><span class="ti">📊 Bioimpedância</span><span class="rs" id="rs-bio"></span></summary><div class="ct">
       <p class="sub">Uma vez por mês, sempre nas mesmas condições: mesmo horário, sem treinar antes e sem álcool na véspera. A hidratação muda muito o resultado. Só você vê.</p>
       <div class="carta" id="bioResumo"></div>
       <div class="fig oculto" id="bioFigBox" style="height:190px;margin-top:10px"><svg id="bioGraf"></svg></div>
@@ -431,23 +446,28 @@ a{color:var(--xp)}
         <button class="btn" id="bioSalvar">Salvar bioimpedância</button>
         <button class="btn link" id="bioCancelar">Cancelar</button>
       </div>
-      <h2>Calorias da semana</h2>
-      <p class="sub" id="kcalSemana"></p>
-    </div>
-    <h2>Lembrete diário</h2>
-    <p class="sub">Quem manda o lembrete é o chefão, provocando. Ele só caçoa de si mesmo e da preguiça, nunca de corpo ou peso.</p>
+</div></details>
+      <details class="topico" data-t="kcal"><summary><span class="ti">🔥 Calorias da semana</span><span class="rs" id="rs-kcal"></span></summary><div class="ct">
+        <p class="sub" id="kcalSemana"></p></div></details>
+      </div>
+      <details class="topico" data-t="lembrete"><summary><span class="ti">🔔 Lembrete do chefão</span><span class="rs" id="rs-lembrete"></span></summary><div class="ct">
+      <p class="sub">Quem manda o lembrete é o chefão, provocando. Ele só caçoa de si mesmo e da preguiça, nunca de corpo ou peso.</p>
     <div class="switch"><span>Receber o lembrete do chefão</span><input type="checkbox" id="pushOn"></div>
     <div class="linha"><span>Horário do lembrete</span><input type="time" id="pushHora" value="18:30" step="1800"></div>
     <p class="mini" id="pushInfo"></p>
-    <h2>Cena da pancada</h2>
-    <p class="sub">Automática: cena completa no treino puxado, em golpe forte ou no 1º treino do dia; nos outros, uma pancada rápida.</p>
+</div></details>
+      <details class="topico" data-t="cena"><summary><span class="ti">💥 Cena da pancada</span><span class="rs" id="rs-cena"></span></summary><div class="ct">
+      <p class="sub">Automática: cena completa no treino puxado, em golpe forte ou no 1º treino do dia; nos outros, uma pancada rápida.</p>
     <div class="seg" id="cena"><button data-c="auto">Automática</button><button data-c="completa">Sempre completa</button><button data-c="curta">Sempre curta</button></div>
-    <h2>Conta</h2>
-    <button class="btn sec oculto" id="instalar">Instalar o app neste celular</button>
+</div></details>
+      <details class="topico" data-t="conta"><summary><span class="ti">👤 Conta e privacidade</span><span class="rs">editar, sair, apagar</span></summary><div class="ct">
+      <button class="btn sec oculto" id="instalar">Instalar o app neste celular</button>
     <button class="btn sec" data-ir="cadastro">Editar perfil e foto</button>
     <button class="btn sec" id="sair">Sair</button>
     <button class="btn sec" id="apagar">Apagar minha conta</button>
     <p class="mini" style="text-align:center;margin-top:12px"><a href="privacidade.html">Privacidade e dados</a></p>
+</div></details>
+    </div>
   </section>
 </div>
 

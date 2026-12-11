@@ -12,14 +12,15 @@ export const CAMPOS = [
 
 // Rótulos que os aparelhos costumam usar (InBody, Tanita, Omron, balanças de academia...).
 const ROTULOS = {
-  gordura: ['percentual de gordura corporal', 'percentual de gordura', 'gordura corporal %', '% de gordura', '%gordura', 'pgc', 'body fat %', 'percent body fat', 'gordura corporal'],
+  gordura: ['percentual de gordura corporal', 'percentual de gordura', 'porcentagem de gordura', 'gordura corporal (%)', 'gordura corporal %', '% gordura corporal', '% de gordura', '%gordura', 'gordura (%)', 'gordura %', 'pgc', 'gc%', '%gc', 'body fat %', 'percent body fat', 'body fat percentage', 'pbf', 'gordura corporal'],
+  massaGorda: ['massa de gordura corporal', 'massa de gordura', 'massa gorda', 'gordura corporal (kg)', 'body fat mass', 'fat mass'],
   musculo: ['massa muscular esquelética', 'massa muscular esqueletica', 'mme', 'massa muscular', 'skeletal muscle mass', 'muscle mass', 'smm'],
   visceral: ['nível de gordura visceral', 'nivel de gordura visceral', 'gordura visceral', 'visceral fat level', 'visceral fat', 'gv'],
-  agua: ['água corporal total %', 'agua corporal total %', 'percentual de água', 'percentual de agua', 'água corporal %', 'agua corporal %', 'total body water %'],
+  agua: ['água corporal total %', 'agua corporal total %', 'percentual de água', 'percentual de agua', 'porcentagem de água', 'água corporal (%)', 'água corporal %', 'agua corporal %', 'água (%)', 'agua (%)', 'total body water %', 'água corporal total', 'agua corporal total', 'água corporal', 'agua corporal', 'act', 'total body water', 'tbw', 'hidratação', 'hidratacao', 'água', 'agua'],
   tmb: ['taxa metabólica basal', 'taxa metabolica basal', 'tmb', 'basal metabolic rate', 'bmr'],
   peso: ['peso corporal', 'peso', 'weight', 'massa corporal']
 };
-const FAIXAS = { gordura: [3, 70], musculo: [8, 90], visceral: [1, 30], agua: [30, 80], tmb: [700, 4000], peso: [30, 300] };
+const FAIXAS = { massaGorda: [2, 150], gordura: [3, 70], musculo: [8, 90], visceral: [1, 30], agua: [15, 85], tmb: [700, 4000], peso: [30, 300] };
 
 let pdfjs;
 async function carregarPdf() {
@@ -42,20 +43,35 @@ const num = s => parseFloat(String(s).replace(/\.(?=\d{3}\b)/g, '').replace(',',
 // Procura cada rótulo e pega o primeiro número plausível logo depois dele.
 export function extrairCampos(texto) {
   const t = ' ' + texto.toLowerCase().replace(/\s+/g, ' ') + ' ';
-  const out = {};
+  const out = {}, unidade = {};
   for (const [campo, rotulos] of Object.entries(ROTULOS)) {
     const [min, max] = FAIXAS[campo];
     for (const r of rotulos) {
       let i = t.indexOf(r);
       while (i >= 0 && out[campo] === undefined) {
+        // rótulo precisa estar "inteiro" (não pegar 'act' dentro de outra palavra)
+        const antesOk = !/[a-zà-ú]/.test(t[i - 1] || ' '), depoisOk = !/[a-zà-ú]/.test(t[i + r.length] || ' ');
+        if (!antesOk || !depoisOk) { i = t.indexOf(r, i + r.length); continue; }
         const trecho = t.slice(i + r.length, i + r.length + 60);
-        const m = trecho.match(/(\d{1,3}(?:\.\d{3})+(?![\d,])|\d{1,4}(?:[.,]\d{1,2})?)/);
-        if (m) { const v = num(m[1]); if (v >= min && v <= max) out[campo] = v; }
+        let m = trecho.match(/(\d{1,3}(?:\.\d{3})+(?![\d,])|\d{1,4}(?:[.,]\d{1,2})?)/);
+        // o número precisa vir logo depois do rótulo, sem outro nome no meio (ex.: "Água ... Peso 82")
+        const meio = m ? trecho.slice(0, m.index).replace(/\b(kg|l|litros?|kcal|total|corporal|n[ií]vel|valor|resultado|atual|medido)\b/g, '') : '';
+        if (m && /[a-zà-ú]{3,}/.test(meio)) m = null;
+        if (m) { const v = num(m[1]); if (v >= min && v <= max) out[campo] = v; unidade[campo] = trecho.slice(m.index + m[0].length, m.index + m[0].length + 4); }
+        if (out[campo] === undefined) {   // número escrito antes do rótulo (colunas invertidas)
+          const antes = t.slice(Math.max(0, i - 25), i).match(/(\d{1,3}(?:[.,]\d{1,2})?)\s*(%|kg|l)?\s*$/);
+          if (antes) { const v = num(antes[1]); if (v >= min && v <= max) { out[campo] = v; unidade[campo] = antes[2] || ''; } }
+        }
         i = t.indexOf(r, i + r.length);
       }
       if (out[campo] !== undefined) break;
     }
   }
+  // Reservas: % de gordura pela massa de gordura; água em litros vira % do peso.
+  if (out.gordura === undefined && out.massaGorda && out.peso) out.gordura = Math.round(out.massaGorda / out.peso * 1000) / 10;
+  if (out.agua !== undefined && /^\s*(l|litro)/.test(unidade.agua || '') && out.peso) out.agua = Math.round(out.agua / out.peso * 1000) / 10;
+  else if (out.agua !== undefined && out.peso && out.agua > 15 && out.agua < 0.85 * out.peso && !/%/.test(unidade.agua || '') && out.agua < 50 && out.peso > 60) out.agua = Math.round(out.agua / out.peso * 1000) / 10;
+  delete out.massaGorda;
   const d = t.match(/(\d{2})[\/.-](\d{2})[\/.-](20\d{2})/);
   if (d) out.data = `${d[3]}-${d[2]}-${d[1]}`;
   return out;
