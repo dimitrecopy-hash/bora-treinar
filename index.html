@@ -180,6 +180,7 @@ nav button.mais svg{width:40px;height:40px;color:#fff;background:var(--acc);bord
 .switch input{width:22px;height:22px}
 .reac button:disabled{opacity:.55;cursor:default}
 a{color:var(--xp)}
+.biotab{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.biotab div{background:var(--bg);border-radius:12px;padding:8px 10px}.biotab b{font:800 20px 'Baloo 2';display:block}.biotab span{font-size:12px;color:var(--muted)}.biotab i{font-style:normal;font-size:13px;font-weight:600}
 
 /* ---- treino rápido, banners, baú, domingo ---- */
 .btn.raio{background:linear-gradient(90deg,#ff4d2e,#ff8a3d)}
@@ -408,6 +409,28 @@ a{color:var(--xp)}
       <div class="calcas" id="calcas"></div>
       <div class="linha"><span>Numeração deste mês</span><select id="calca"></select></div>
       <button class="btn sec" id="regCalca">Registrar numeração (+20 XP)</button>
+      <h2>Bioimpedância</h2>
+      <p class="sub">Uma vez por mês, sempre nas mesmas condições: mesmo horário, sem treinar antes e sem álcool na véspera. A hidratação muda muito o resultado. Só você vê.</p>
+      <div class="carta" id="bioResumo"></div>
+      <div class="fig oculto" id="bioFigBox" style="height:190px;margin-top:10px"><svg id="bioGraf"></svg></div>
+      <button class="btn sec" id="bioNova">+ Registrar bioimpedância</button>
+      <div class="carta oculto" id="bioForm">
+        <h3>Nova bioimpedância</h3>
+        <label class="addFoto"><span id="bioPdfTxt">📄 Anexar o PDF (opcional: o app tenta ler os números)</span><input type="file" accept="application/pdf" id="bioPdf"></label>
+        <p class="mini" id="bioPdfMsg" style="margin:6px 0 0"></p>
+        <div class="grid2">
+          <label class="campo">Data do exame<input type="date" class="full" id="bio-data"></label>
+          <label class="campo">Peso (kg)<input type="text" class="full" id="bio-peso" inputmode="decimal"></label>
+          <label class="campo">Gordura (%)<input type="text" class="full" id="bio-gordura" inputmode="decimal"></label>
+          <label class="campo">Massa muscular (kg)<input type="text" class="full" id="bio-musculo" inputmode="decimal"></label>
+          <label class="campo">Gordura visceral<input type="text" class="full" id="bio-visceral" inputmode="decimal"></label>
+          <label class="campo">Água (%) <small>opcional</small><input type="text" class="full" id="bio-agua" inputmode="decimal"></label>
+          <label class="campo">Metabolismo basal (kcal) <small>opcional</small><input type="text" class="full" id="bio-tmb" inputmode="numeric"></label>
+        </div>
+        <p class="erro" id="bioErro"></p>
+        <button class="btn" id="bioSalvar">Salvar bioimpedância</button>
+        <button class="btn link" id="bioCancelar">Cancelar</button>
+      </div>
       <h2>Calorias da semana</h2>
       <p class="sub" id="kcalSemana"></p>
     </div>

@@ -12,6 +12,7 @@ import {
   onSnapshot, getDocs, writeBatch, increment, serverTimestamp, deleteField
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
+import { CAMPOS, textoDoPdf, extrairCampos, analise } from './bio.js';
 import { monstro, CHEFOES } from './chefoes.js';
 import { EXERCICIOS, ROTINAS, TRABALHO, DESCANSO, rotinaDoDia, mensagemDomingo, OBJETIVOS } from './conteudo.js';
 import {
@@ -225,7 +226,7 @@ function desenharPerfil() {
   const obj = S.perfil?.objetivo || 'perder';
   document.querySelectorAll('#objPerf button').forEach(b => b.classList.toggle('on', b.dataset.obj === obj));
   $('dicas').innerHTML = OBJETIVOS[obj].dicas.map(d => `<li>${esc(d)}</li>`).join('');
-  if (eu) { desenharGrafico(); desenharCalcas(); }
+  if (eu) { desenharGrafico(); desenharCalcas(); desenharBio(); }
   const st = estadoSemana();
   const kcal = st.treinosSemana.filter(t => t.uid === S.user.uid).reduce((s, t) => s + kcalDe(t.ativ, t.min, t.int, S.perfil?.peso, S.perfil?.idade), 0);
   $('kcalSemana').textContent = S.perfil?.peso ? `≈ ${kcal} kcal gastas em treinos nesta semana (estimativa, pode variar 20 a 30%).` : 'Informe seu peso em "Editar perfil" para ver a estimativa de calorias.';
@@ -783,6 +784,77 @@ $('domOuvir').onclick = () => {
   } catch (e) { aviso('Este celular não tem voz disponível.'); }
 };
 $('domFechar').onclick = () => { try { speechSynthesis.cancel(); } catch (e) { } fecharCena('cenaDomingo'); };
+
+// =====================================================================
+// BIOIMPEDÂNCIA (privada, uma por mês)
+// =====================================================================
+const fmtN = (v, c) => v == null ? '–' : String(Number(v).toFixed(c)).replace('.', ',');
+function desenharBio() {
+  const lista = [...(S.medidas.bio || [])].sort((a, b) => a.data.localeCompare(b.data)), obj = S.perfil?.objetivo || 'perder';
+  if (!lista.length) { $('bioResumo').innerHTML = '<p class="mini" style="margin:0">Nenhuma bioimpedância ainda. Registre a do mês: dá para anexar o PDF.</p>'; $('bioFigBox').classList.add('oculto'); return; }
+  const ult = lista[lista.length - 1], ant = lista[lista.length - 2];
+  const cel = c => {
+    if (ult[c.id] == null) return '';
+    let seta = '';
+    if (ant && ant[c.id] != null) {
+      const d = ult[c.id] - ant[c.id], lim = c.casas ? 0.15 : 0.5;
+      if (Math.abs(d) >= lim) { const dir = d > 0 ? 'sobe' : 'desce', alvo = c.bom[obj]; seta = `<i style="color:${!alvo ? 'var(--muted)' : alvo === dir ? 'var(--ok)' : 'var(--acc)'}">${d > 0 ? '↗ +' : '↘ −'}${fmtN(Math.abs(d), c.casas)}</i>`; }
+      else seta = '<i style="color:var(--muted)">→ igual</i>';
+    }
+    return `<div><span>${c.nome}</span><b>${fmtN(ult[c.id], c.casas)}${c.un ? ' <small>' + c.un + '</small>' : ''}</b>${seta}</div>`;
+  };
+  $('bioResumo').innerHTML = `<p style="margin:0">${esc(analise(lista, obj))}</p><div class="biotab">${CAMPOS.map(cel).join('')}</div>
+    <p class="mini" style="margin:8px 0 0">Último exame: ${ult.data.split('-').reverse().join('/')} · ${lista.length} registro${lista.length > 1 ? 's' : ''} · <button class="btn link" id="bioApagar" style="display:inline;min-height:0;margin:0;padding:0;font-size:13px">apagar o último</button></p>`;
+  const box = $('bioFigBox'); box.classList.toggle('oculto', lista.length < 2);
+  if (lista.length >= 2) requestAnimationFrame(() => desenharBioGraf(lista));
+}
+function desenharBioGraf(lista) {
+  const s = $('bioGraf'), W = s.clientWidth, H = s.clientHeight; if (!W) return;
+  const series = [['gordura', 'Gordura %', '#ff4d2e'], ['musculo', 'Músculo kg', '#2b59ff']], pad = 26, meio = H / 2;
+  s.innerHTML = series.map(([id, nome, cor], k) => {
+    const pts = lista.map((m, i) => [i, m[id]]).filter(p => p[1] != null); if (pts.length < 2) return '';
+    const vs = pts.map(p => p[1]), mn = Math.min(...vs) - .5, mx = Math.max(...vs) + .5, y0 = k * meio + 22, h = meio - 34;
+    const x = i => pad + i * (W - pad * 2) / (lista.length - 1), y = v => y0 + (mx - v) * h / (mx - mn);
+    return `<text x="${pad}" y="${y0 - 6}" font-size="12" fill="${cor}" font-family="Inter" font-weight="600">${nome}</text>` +
+      `<polyline points="${pts.map(p => x(p[0]) + ',' + y(p[1])).join(' ')}" fill="none" stroke="${cor}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` +
+      pts.map(p => `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="3.5" fill="${cor}"/>`).join('') +
+      `<text x="${W - pad}" y="${y0 - 6}" text-anchor="end" font-size="12" fill="var(--muted)" font-family="Inter">${fmtN(vs[vs.length - 1], 1)}</text>`;
+  }).join('');
+}
+const bioIds = ['peso', 'gordura', 'musculo', 'visceral', 'agua', 'tmb'];
+$('bioNova').onclick = () => {
+  $('bioForm').classList.remove('oculto'); $('bioNova').classList.add('oculto');
+  $('bio-data').value = hoje(); bioIds.forEach(id => { $('bio-' + id).value = ''; }); $('bioErro').textContent = ''; $('bioPdfMsg').textContent = '';
+  $('bioPdfTxt').textContent = '📄 Anexar o PDF (opcional: o app tenta ler os números)';
+};
+$('bioCancelar').onclick = () => { $('bioForm').classList.add('oculto'); $('bioNova').classList.remove('oculto'); };
+$('bioPdf').addEventListener('change', async e => {
+  const arq = e.target.files[0]; if (!arq) return;
+  $('bioPdfTxt').textContent = '📄 ' + arq.name; $('bioPdfMsg').textContent = 'Lendo o PDF…';
+  try {
+    const achou = extrairCampos(await textoDoPdf(arq)), n = bioIds.filter(id => achou[id] != null).length;
+    bioIds.forEach(id => { if (achou[id] != null) $('bio-' + id).value = String(achou[id]).replace('.', ','); });
+    if (achou.data) $('bio-data').value = achou.data;
+    $('bioPdfMsg').textContent = n ? `Li ${n} número${n > 1 ? 's' : ''} do PDF. Confira cada campo antes de salvar e complete o que faltar.` : 'Não consegui ler números neste PDF (pode ser uma imagem escaneada). Digite os valores abaixo.';
+  } catch (err) { console.error(err); $('bioPdfMsg').textContent = 'Não consegui abrir este PDF. Digite os valores abaixo.'; }
+  e.target.value = '';
+});
+$('bioSalvar').onclick = async () => {
+  const novo = { data: $('bio-data').value || hoje() };
+  for (const id of bioIds) { const t = $('bio-' + id).value.trim(); if (t) { const v = parseFloat(t.replace(/\.(?=\d{3}\b)/g, '').replace(',', '.')); if (isNaN(v)) return ($('bioErro').textContent = 'Confira o campo ' + CAMPOS.find(c => c.id === id).nome + '.'); novo[id] = v; } }
+  if (novo.gordura == null && novo.musculo == null) return ($('bioErro').textContent = 'Preencha pelo menos a gordura (%) ou a massa muscular.');
+  if (novo.gordura != null && !(novo.gordura > 2 && novo.gordura < 75)) return ($('bioErro').textContent = 'A gordura precisa estar em %, por exemplo 22,5.');
+  const mes = novo.data.slice(0, 7), lista = (S.medidas.bio || []).filter(b => b.data.slice(0, 7) !== mes).concat([novo]).sort((a, b) => a.data.localeCompare(b.data)).slice(-36);
+  const jaTinha = lista.length === (S.medidas.bio || []).length;
+  $('bioForm').classList.add('oculto'); $('bioNova').classList.remove('oculto');
+  await salvarMedidas({ ...S.medidas, bio: lista }, jaTinha ? 'Bioimpedância do mês atualizada ✔' : 'Bioimpedância registrada. +20 XP por acompanhar ✔', !jaTinha);
+};
+document.addEventListener('click', async e => {
+  if (e.target.id !== 'bioApagar') return;
+  if (!await confirmar('Apagar a última bioimpedância?', 'Use se registrou algo errado.', 'Apagar')) return;
+  const lista = [...(S.medidas.bio || [])].sort((a, b) => a.data.localeCompare(b.data)).slice(0, -1);
+  await salvarMedidas({ ...S.medidas, bio: lista }, 'Registro apagado.', false);
+});
 
 // =====================================================================
 // CLIQUES GERAIS

@@ -12,6 +12,7 @@ App gamificado de treino em família: o grupo coopera para derrubar o **chefão 
 | O comportamento | `js/app.js` | Login, lê e grava no banco, redesenha as telas. Ciclo: **dado muda → tela redesenha**. |
 | As regras do jogo | `js/jogo.js` | XP, calorias, vida do chefão, poderes, corrente, provocações. Só cálculo. |
 | Os monstros | `js/chefoes.js` | Desenho, humores, poderes e falas de cada chefão. |
+| Bioimpedância | `js/bio.js`, `vendor/pdfjs/` | Lê os números do PDF no próprio celular (o PDF não é enviado) e compara a evolução conforme o objetivo. |
 | Conteúdo | `js/conteudo.js` | As 5 rotinas do treino rápido de 10 min e as mensagens de domingo. Edite aqui para trocar exercícios ou textos. |
 | Conexão com o banco | `js/firebase-config.js` | Endereço público do projeto Firebase (não é senha). |
 | App instalável | `manifest.webmanifest`, `sw.js`, `icons/` | Ícone, tela cheia e notificações. |
@@ -21,7 +22,7 @@ App gamificado de treino em família: o grupo coopera para derrubar o **chefão 
 ## Onde ficam os dados (Firestore)
 
 - `users/{uid}`: perfil privado (nome, foto, idade, peso, lembrete).
-- `users/{uid}/privado/medidas`: pesagens e numeração da calça (só a pessoa vê).
+- `users/{uid}/privado/medidas`: pesagens, numeração da calça e bioimpedâncias (só a pessoa vê).
 - `grupos/{id}`: nome, dono, código, data de início.
 - `grupos/{id}/membros/{uid}`: o que o grupo vê de cada um (nome, foto, adesivo, XP).
 - `grupos/{id}/treinos/{id}`: cada treino, com as reações.
