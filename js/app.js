@@ -532,10 +532,10 @@ function pancadaCurta(xp) {
 // =====================================================================
 // MEDIDAS (privadas) E PREFERÊNCIAS
 // =====================================================================
-async function salvarMedidas(novas, msg) {
+async function salvarMedidas(novas, msg, ganhaXp = true) {
   try {
     await setDoc(doc(db, 'users', S.user.uid, 'privado', 'medidas'), novas);
-    if (S.membros[S.user.uid]) await updateDoc(doc(db, 'grupos', S.grupo.id, 'membros', S.user.uid), { xpTotal: increment(20) });
+    if (ganhaXp && S.membros[S.user.uid]) await updateDoc(doc(db, 'grupos', S.grupo.id, 'membros', S.user.uid), { xpTotal: increment(20) });
     aviso(msg);
   } catch (e) { console.error(e); aviso('Não consegui salvar. Confira a internet.'); }
 }
@@ -547,13 +547,13 @@ $('pesar').onclick = async () => {
   $('peso').value = '';
   await updateDoc(doc(db, 'users', S.user.uid), { peso: v }).catch(() => { });
   const jaTinha = S.medidas.pesagens.some(p => semanaDe(p.d) === sem);
-  salvarMedidas({ ...S.medidas, pesagens }, jaTinha ? 'Pesagem desta semana atualizada ✔' : 'Pesagem registrada. +20 XP por cuidar de você ✔');
+  salvarMedidas({ ...S.medidas, pesagens }, jaTinha ? 'Pesagem desta semana atualizada ✔' : 'Pesagem registrada. +20 XP por cuidar de você ✔', !jaTinha);
 };
 $('regCalca').onclick = () => {
-  const n = +$('calca').value, m = hoje().slice(0, 7), ant = S.medidas.calcas.filter(c => c.m !== m);
+  const n = +$('calca').value, m = hoje().slice(0, 7), ant = S.medidas.calcas.filter(c => c.m !== m), jaTinha = ant.length !== S.medidas.calcas.length;
   const antes = ant.length ? ant[ant.length - 1].n : null;
   const calcas = ant.concat([{ m, n }]).slice(-36);
-  salvarMedidas({ ...S.medidas, calcas }, antes && n < antes ? `Calça ${n}! Desceu um número 🎉 Isso é progresso de verdade.` : 'Numeração registrada. +20 XP por acompanhar ✔');
+  salvarMedidas({ ...S.medidas, calcas }, antes && n < antes ? `Calça ${n}! Desceu um número 🎉 Isso é progresso de verdade.` : jaTinha ? 'Numeração deste mês atualizada ✔' : 'Numeração registrada. +20 XP por acompanhar ✔', !jaTinha);
 };
 
 // ---------- notificações (lembrete do chefão) ----------
