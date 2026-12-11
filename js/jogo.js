@@ -9,7 +9,7 @@ export const ATIVS = [
   { id: 'natacao', nome: 'Natação', met: 7.0 }, { id: 'alonga', nome: 'Alongamento / ioga', met: 2.5 },
   { id: 'esporte', nome: 'Esporte coletivo', met: 7.0 }, { id: 'outro', nome: 'Outro', met: 4.0 }
 ];
-export const INT = { leve: { xp: 1, met: 0.8, nome: 'leve' }, media: { xp: 1.5, met: 1, nome: 'médio' }, puxada: { xp: 2, met: 1.2, nome: 'puxado' } };
+export const INT = { leve: { xp: 1.2, met: 0.8, nome: 'leve' }, media: { xp: 1.5, met: 1, nome: 'médio' }, puxada: { xp: 2, met: 1.2, nome: 'puxado' } };
 export const HUMOR = [['👑','Majestade'],['😄','Animado'],['🔥','Pegando fogo'],['💪','Forte'],['🚀','Foguete'],['🍉','Leve'],['🍌','Mais ou menos'],['😴','Com sono'],['🌧️','Desanimado'],['🤕','Dolorido']];
 export const CORES = ['#ff4d2e', '#2b59ff', '#16a34a', '#c026d3', '#ea8a00', '#0891b2', '#e11d48', '#65a30d'];
 export const XP_MAX = 600;
@@ -45,10 +45,10 @@ export function chefaoDa(inicioGrupo, semana) {
   const n = numSemana(inicioGrupo, semana);
   return { n, c: CHEFOES[n % CHEFOES.length], temporada: Math.floor(n / CHEFOES.length) + 1 };
 }
-// Vida: 250 por jogador (≈150 min de treino médio). Semanas 1 e 2 = aquecimento (60%).
+// Vida: 200 por jogador (≈135 min de treino médio, perto do mínimo da OMS). Semanas 1 e 2 = aquecimento (60%).
 // A partir da temporada 2 os chefões voltam 10% mais fortes a cada volta.
 export function vidaDo(jogadores, n) {
-  const base = Math.max(1, jogadores) * 250;
+  const base = Math.max(1, jogadores) * 200;
   const aquece = n < 2 ? 0.6 : 1;
   const temporada = 1 + Math.floor(n / CHEFOES.length) * 0.1;
   return Math.round(base * aquece * temporada);
