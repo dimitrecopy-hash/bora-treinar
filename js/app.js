@@ -240,6 +240,7 @@ function desenharPerfil() {
   $('rs-peso').textContent = ps ? `${String(ps.kg).replace('.', ',')} kg · ${dm(ps.d)}` : 'sem registro';
   $('rs-calca').textContent = cs ? `${cs.n} · ${MES[+cs.m.slice(5) - 1]}` : 'sem registro';
   $('rs-bio').textContent = bs ? `${dm(bs.data)}${bs.gordura != null ? ' · gordura ' + String(bs.gordura).replace('.', ',') + '%' : ''}` : 'sem registro';
+  if (!F.lista) $('rs-fotos').textContent = '🔒 só você vê';
   $('rs-lembrete').textContent = S.perfil?.push?.ativo ? 'ligado · ' + (S.perfil.push.hora || '18:30') : 'desligado';
   $('rs-cena').textContent = { auto: 'automática', completa: 'sempre completa', curta: 'sempre curta' }[S.perfil?.cena || 'auto'];
   if (eu) { desenharGrafico(); desenharCalcas(); desenharBio(); }
@@ -350,7 +351,7 @@ getRedirectResult(auth).catch(err => { $('lErro').textContent = erroTxt(err); })
 // =====================================================================
 let inicioCarregado = false;
 onAuthStateChanged(auth, user => {
-  desligar(); S.user = user; S.perfil = null; S.grupo = null; S.membros = {}; S.treinos = [];
+  desligar(); F.lista = null; F.antes = F.depois = null; S.user = user; S.perfil = null; S.grupo = null; S.membros = {}; S.treinos = [];
   // Limpa o que ficou da pessoa anterior (celular compartilhado).
   ['cNome', 'cIdade', 'cPeso', 'gCodigo', 'gNome', 'lSenha'].forEach(id => { $(id).value = ''; });
   $('cOk').checked = false; S.gen = null; S.obj = null; S.fotoNova = null;
@@ -618,7 +619,7 @@ $('instalar').onclick = async () => { if (!pedidoInstalar) return; pedidoInstala
 // ---------- sair e apagar conta ----------
 $('sair').onclick = async () => { if (await confirmar('Sair da conta?', 'Seus treinos ficam guardados. É só entrar de novo depois.', 'Sair')) signOut(auth); };
 $('apagar').onclick = async () => {
-  if (!await confirmar('Apagar sua conta?', 'Some tudo: perfil, foto, treinos, peso e calça. Não dá para desfazer.', 'Apagar tudo')) return;
+  if (!await confirmar('Apagar sua conta?', 'Some tudo: perfil, foto, treinos, peso, calça, bioimpedância e fotos de antes e depois. Não dá para desfazer.', 'Apagar tudo')) return;
   const uid = S.user.uid, gid = S.perfil?.grupoId;
   try {
     if (gid) {
@@ -627,6 +628,8 @@ $('apagar').onclick = async () => {
       if (S.membros[uid]) b.delete(doc(db, 'grupos', gid, 'membros', uid));
       await b.commit();
     }
+    const fotos = await getDocs(collection(db, 'users', uid, 'fotos'));
+    for (const d of fotos.docs) await deleteDoc(d.ref);
     await deleteDoc(doc(db, 'users', uid, 'privado', 'medidas'));
     await deleteDoc(doc(db, 'users', uid));
     desligar();
@@ -882,11 +885,113 @@ document.addEventListener('click', async e => {
   await salvarMedidas({ ...S.medidas, bio: lista }, 'Registro apagado.', false);
 });
 
+
+// =====================================================================
+// ANTES E DEPOIS (fotos privadas: users/{uid}/fotos/{AAAA-MM})
+// As regras do banco só deixam a própria pessoa ler e gravar nesse caminho.
+// As fotos são carregadas só quando o tópico é aberto, nunca vão para o grupo.
+// =====================================================================
+const POSES = [
+  { id: 'frente', nome: 'Frente', svg: '<svg viewBox="0 0 40 80" fill="currentColor"><circle cx="20" cy="9" r="7"/><path d="M11 19h18l3 26h-5l-2-14v45h-6V50h-2v26h-6V31l-2 14H8z"/></svg>' },
+  { id: 'lado', nome: 'Lado', svg: '<svg viewBox="0 0 40 80" fill="currentColor"><circle cx="21" cy="9" r="7"/><path d="M15 19h11l2 27h-4l-1-12v42h-6V50h-1v26h-5V34z"/></svg>' },
+  { id: 'costas', nome: 'Costas', svg: '<svg viewBox="0 0 40 80" fill="currentColor"><circle cx="20" cy="9" r="7.5"/><path d="M11 19h18l3 26h-5l-2-14v45h-6V50h-2v26h-6V31l-2 14H8z"/><path d="M20 20v24" stroke="var(--zone)" stroke-width="1.5"/></svg>' }
+];
+const F = { lista: null, carregando: false, antes: null, depois: null, pose: 'frente', corte: 50 };
+const mesAtual = () => hoje().slice(0, 7);
+const nomeMes = m => `${MES[+m.slice(5) - 1]}/${m.slice(2, 4)}`;
+async function carregarFotos(forcar) {
+  if (!S.user || F.carregando || (F.lista && !forcar)) return desenharFotos();
+  F.carregando = true; $('fotoMsg').textContent = 'Carregando suas fotos…';
+  try {
+    const snap = await getDocs(collection(db, 'users', S.user.uid, 'fotos'));
+    F.lista = snap.docs.map(d => ({ mes: d.id, ...d.data() })).sort((a, b) => a.mes.localeCompare(b.mes));
+    $('fotoMsg').textContent = '';
+  } catch (e) { erroBanco(e); F.lista = F.lista || []; }
+  F.carregando = false; desenharFotos();
+}
+function desenharFotos() {
+  const lista = F.lista || [], m = mesAtual(), deste = lista.find(x => x.mes === m) || {};
+  $('rs-fotos').textContent = F.lista ? (lista.length ? `🔒 ${lista.length} ${lista.length > 1 ? 'meses' : 'mês'}` : '🔒 só você vê') : '🔒 só você vê';
+  $('fotoMesTit').textContent = `Fotos de ${nomeMes(m)}`;
+  $('poses').innerHTML = POSES.map(p => {
+    const f = fotoOk(deste[p.id]);
+    return `<label class="pose${f ? ' tem' : ''}" data-pose="${p.id}">${f ? `<img src="${f}" alt="${p.nome}">` : p.svg}<span class="${f ? 'rot' : ''}">${f ? p.nome + ' · trocar' : p.nome}</span><input type="file" accept="image/*" data-pose="${p.id}"></label>`;
+  }).join('');
+  $('poses').querySelectorAll('input').forEach(inp => inp.addEventListener('change', e => fotoEscolhida(e.target.dataset.pose, e.target.files[0])));
+  desenharComparar(lista);
+  $('fotoMeses').innerHTML = lista.length ? '<h3 class="fotoTit">Meses guardados</h3>' + [...lista].reverse().map(x =>
+    `<div class="mesFoto"><span class="mini3">${POSES.map(p => fotoOk(x[p.id]) ? `<img src="${fotoOk(x[p.id])}" alt="">` : '').join('')}</span><b>${nomeMes(x.mes)}</b><button class="btn link" data-apaga="${esc(x.mes)}" style="min-height:0;margin:0;padding:6px;font-size:13px;width:auto">apagar</button></div>`).join('') : '';
+  $('fotoMeses').querySelectorAll('[data-apaga]').forEach(b => b.onclick = () => apagarMesFotos(b.dataset.apaga));
+}
+function desenharComparar(lista) {
+  const box = $('fotoComparar');
+  if (lista.length < 2) {
+    box.innerHTML = `<p class="mini" style="margin:12px 0 0">${lista.length ? 'A comparação aparece quando você tiver fotos de outro mês. O corpo muda devagar: o ideal é comparar com pelo menos 4 semanas de distância.' : ''}</p>`;
+    return;
+  }
+  if (!lista.some(x => x.mes === F.antes)) F.antes = lista[0].mes;
+  if (!lista.some(x => x.mes === F.depois) || F.depois === F.antes) F.depois = lista[lista.length - 1].mes;
+  const A = lista.find(x => x.mes === F.antes), D = lista.find(x => x.mes === F.depois);
+  const poseOk = POSES.filter(p => fotoOk(A[p.id]) && fotoOk(D[p.id]));
+  if (poseOk.length && !poseOk.some(p => p.id === F.pose)) F.pose = poseOk[0].id;
+  const op = sel => lista.map(x => `<option value="${esc(x.mes)}"${x.mes === sel ? ' selected' : ''}>${nomeMes(x.mes)}</option>`).join('');
+  const dias = A.data && D.data ? Math.abs(diasEntre(A.data, D.data)) : 99;
+  let corpo;
+  if (F.antes === F.depois) corpo = '<p class="mini">Escolha dois meses diferentes.</p>';
+  else if (dias < 28) corpo = '<p class="mini">Ainda é cedo para comparar essas duas: têm menos de 4 semanas entre elas, e mudança de verdade leva mais tempo para aparecer na foto.</p>';
+  else if (!poseOk.length) corpo = '<p class="mini">Esses dois meses não têm a mesma pose para comparar.</p>';
+  else corpo = `<div class="seg" id="cmpPose" style="margin-top:10px;grid-template-columns:repeat(${poseOk.length},minmax(0,1fr))">${poseOk.map(p => `<button data-p="${p.id}" class="${p.id === F.pose ? 'on' : ''}">${p.nome}</button>`).join('')}</div>
+    <div class="cmp" id="cmp" style="--corte:${F.corte}%"><img src="${fotoOk(A[F.pose])}" alt="Antes"><img class="dep" src="${fotoOk(D[F.pose])}" alt="Depois"><span class="linha"></span><span class="tag a">${nomeMes(A.mes)}</span><span class="tag d">${nomeMes(D.mes)}</span></div>
+    <input type="range" class="cmpRange" id="cmpRange" min="0" max="100" value="${F.corte}" aria-label="Deslize para comparar">
+    <p class="mini" style="margin:4px 0 0">Deslize para revelar o depois. Repare em postura, roupa e contorno, não só no número da balança.</p>`;
+  box.innerHTML = `<h3 class="fotoTit">Comparar</h3><div class="cmpSel"><select id="cmpA" aria-label="Antes">${op(F.antes)}</select><select id="cmpD" aria-label="Depois">${op(F.depois)}</select></div>${corpo}`;
+  $('cmpA').onchange = e => { F.antes = e.target.value; desenharComparar(lista); };
+  $('cmpD').onchange = e => { F.depois = e.target.value; desenharComparar(lista); };
+  box.querySelectorAll('#cmpPose button').forEach(b => b.onclick = () => { F.pose = b.dataset.p; desenharComparar(lista); });
+  const r = $('cmpRange'); if (r) r.oninput = e => { F.corte = +e.target.value; $('cmp').style.setProperty('--corte', F.corte + '%'); };
+}
+// Reduz a foto (lado maior 720 px) para caber de graça e carregar rápido.
+function reduzirFoto(arq) {
+  return new Promise((ok, falha) => {
+    const img = new Image(), url = URL.createObjectURL(arq);
+    img.onload = () => {
+      const L = 720, k = Math.min(1, L / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      let q = .75, d = c.toDataURL('image/jpeg', q);
+      while (d.length > 260000 && q > .4) { q -= .1; d = c.toDataURL('image/jpeg', q); }
+      ok(d);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); falha(new Error('imagem')); };
+    img.src = url;
+  });
+}
+async function fotoEscolhida(pose, arq) {
+  if (!arq || !S.user) return;
+  const lbl = document.querySelector(`.pose[data-pose="${pose}"]`); lbl?.classList.add('carregando');
+  try {
+    const foto = await reduzirFoto(arq), m = mesAtual(), r = doc(db, 'users', S.user.uid, 'fotos', m);
+    const existe = (F.lista || []).some(x => x.mes === m);
+    if (existe) await updateDoc(r, { [pose]: foto, data: hoje() });
+    else await setDoc(r, { [pose]: foto, data: hoje() });
+    const lista = F.lista || (F.lista = []), item = lista.find(x => x.mes === m);
+    if (item) { item[pose] = foto; item.data = hoje(); } else { lista.push({ mes: m, data: hoje(), [pose]: foto }); lista.sort((a, b) => a.mes.localeCompare(b.mes)); }
+    aviso('Foto guardada. Só você vê.');
+  } catch (e) { if (e.message === 'imagem') aviso('Não consegui abrir essa imagem.'); else erroBanco(e); }
+  desenharFotos();
+}
+async function apagarMesFotos(m) {
+  if (!await confirmar(`Apagar as fotos de ${nomeMes(m)}?`, 'Elas somem de vez. Não dá para desfazer.', 'Apagar')) return;
+  try { await deleteDoc(doc(db, 'users', S.user.uid, 'fotos', m)); F.lista = (F.lista || []).filter(x => x.mes !== m); aviso('Fotos apagadas.'); }
+  catch (e) { erroBanco(e); }
+  desenharFotos();
+}
+
 // Perfil em tópicos: abrir um fecha os outros; ao abrir, redesenha os gráficos.
 document.querySelectorAll('.topico').forEach(d => d.addEventListener('toggle', () => {
   if (!d.open) return;
   document.querySelectorAll('.topico[open]').forEach(o => { if (o !== d) o.open = false; });
-  requestAnimationFrame(() => { desenharGrafico(); if (d.dataset.t === 'bio') desenharBio(); d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+  requestAnimationFrame(() => { desenharGrafico(); if (d.dataset.t === 'bio') desenharBio(); if (d.dataset.t === 'fotos') carregarFotos(); d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
 }));
 
 // ---------- tela de subir de nível ----------
@@ -955,3 +1060,4 @@ document.addEventListener('click', async e => {
 // Atualiza a tela quando o dia vira (o chefão muda na segunda).
 let diaAtual = hoje();
 setInterval(() => { if (hoje() !== diaAtual) { diaAtual = hoje(); if (S.grupo) ligarGrupo(S.grupo.id); } }, 60000);
+if (location.hostname === 'localhost') window.__recarregarFotos = () => { F.lista = null; return carregarFotos(); };

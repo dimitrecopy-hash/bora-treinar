@@ -343,6 +343,31 @@ input:focus{border-color:var(--xp);outline:none}
 @keyframes pula{from{transform:scale(.3);opacity:0}}
 .xpConta{font-variant-numeric:tabular-nums}
 @media(prefers-reduced-motion:reduce){.tela.on,.nivelup .num{animation:none}.btn,.vida i{transition:none}}
+
+/* ---------- antes e depois (privado) ---------- */
+.dicaFoto{font-size:14px;line-height:1.45;margin-top:10px}
+.fotoTit{margin:16px 0 8px;font:900 16px Nunito}
+.poses{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pose{position:relative;aspect-ratio:3/4;border:2px dashed var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;color:var(--muted);font:800 13px Nunito;background:var(--zone)}
+.pose.tem{border-style:solid;border-color:color-mix(in srgb,#0ea5a4 45%,var(--line))}
+.pose img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pose svg{width:44%;height:auto;opacity:.55}
+.pose input{position:absolute;opacity:0;width:1px;height:1px}
+.pose .rot{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.55);color:#fff;border-radius:8px;padding:2px 7px;font:800 11px Nunito}
+.pose.carregando::after{content:"…";position:absolute;inset:0;display:grid;place-items:center;background:rgba(255,255,255,.7);font:900 28px Nunito;color:var(--ink)}
+.cmp{position:relative;aspect-ratio:3/4;border-radius:16px;overflow:hidden;background:#111;margin-top:10px;touch-action:pan-y}
+.cmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.cmp .dep{clip-path:inset(0 0 0 var(--corte,50%))}
+.cmp .linha{position:absolute;top:0;bottom:0;left:var(--corte,50%);width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 6px rgba(0,0,0,.5)}
+.cmp .tag{position:absolute;top:8px;background:rgba(0,0,0,.6);color:#fff;border-radius:8px;padding:3px 8px;font:800 12px Nunito}
+.cmp .tag.a{left:8px}.cmp .tag.d{right:8px}
+.cmpRange{width:100%;margin:10px 0 0;accent-color:#0ea5a4}
+.cmpSel{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.cmpSel select{width:100%;min-height:44px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:700 15px Nunito;padding:0 10px}
+.mesFoto{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.mesFoto .mini3{display:flex;gap:4px}
+.mesFoto .mini3 img{width:34px;height:45px;object-fit:cover;border-radius:6px}
+.mesFoto b{flex:1;font:800 15px Nunito}
 </style>
 </head>
 <body>
@@ -549,6 +574,15 @@ input:focus{border-color:var(--xp);outline:none}
         <button class="btn" id="bioSalvar">Salvar bioimpedância</button>
         <button class="btn link" id="bioCancelar">Cancelar</button>
       </div>
+</div></details>
+      <details class="topico" data-t="fotos"><summary><span class="ti"><span class="ico" style="background:color-mix(in srgb,#0ea5a4 14%,transparent);color:#0ea5a4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>Antes e depois</span><span class="rs" id="rs-fotos"></span></summary><div class="ct">
+      <p class="sub"><b>Só você vê.</b> Essas fotos não vão para o grupo, o mural ou o chefão, e ninguém do grupo consegue abrir. Uma vez por mês basta.</p>
+      <div class="carta dicaFoto">Para a comparação ser justa: <b>mesmo lugar, mesma luz, mesma roupa</b>, celular na altura do peito, corpo inteiro na foto. Se puder, peça para alguém tirar.</div>
+      <h3 class="fotoTit" id="fotoMesTit">Fotos deste mês</h3>
+      <div class="poses" id="poses"></div>
+      <p class="mini" id="fotoMsg"></p>
+      <div id="fotoComparar"></div>
+      <div id="fotoMeses"></div>
 </div></details>
       <details class="topico" data-t="kcal"><summary><span class="ti"><span class="ico" style="background:color-mix(in srgb,#ffb020 14%,transparent);color:#ffb020"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 3 3 5 1-2 1-6 1-9z"/></svg></span>Calorias da semana</span><span class="rs" id="rs-kcal"></span></summary><div class="ct">
         <p class="sub" id="kcalSemana"></p></div></details>
