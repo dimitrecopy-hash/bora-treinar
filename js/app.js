@@ -105,7 +105,13 @@ function avatar(m, tam = '') {
 // =====================================================================
 function desenhar() {
   const eu = S.user && S.membros[S.user.uid];
-  $('eu').innerHTML = S.perfil && S.grupo ? `<span>${esc(S.perfil.nome)}${eu ? ' · nível ' + nivelDe(eu.xpTotal) : ''}</span>` + avatar(eu || { ...S.perfil, cor: corDe(S.user.uid) }, 'p') : '';
+  // Topo estilo jogo: sequência do grupo (chama), nível (gema) e foto.
+  if (S.perfil && S.grupo) {
+    const cr = corrente().n;
+    $('eu').innerHTML = `<span class="st fogo" title="Dias de corrente do grupo"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 4 7 6.5 7 12.5A7 7 0 0 1 5 14.5c0-3.5 2.5-5 2.5-8 2.5 1.2 3.6 3.6 3.6 5.8C12.3 10 12.6 6 12 2z"/></svg>${cr}</span>` +
+      (eu ? `<span class="st niv" title="Seu nível"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l8 6-3 12H7L4 8z"/></svg>${nivelDe(eu.xpTotal)}</span>` : '') +
+      avatar(eu || { ...S.perfil, cor: corDe(S.user.uid) }, 'p');
+  } else $('eu').innerHTML = '';
   $('navMais').style.visibility = souJogador() ? '' : 'hidden';
   ({ inicio: desenharInicio, rapido: desenharRapido, registrar: desenharRegistrar, mural: desenharMural, grupo: desenharGrupo, perfil: desenharPerfil, cadastro: desenharCadastro })[S.tela]?.();
 }
@@ -138,9 +144,9 @@ function desenharInicio() {
   $('fatias').innerHTML = lista.map(([uid, m]) => `<i style="width:${Math.min(100, (st.porPessoa[uid] || 0) / st.vida * 100)}%;background:${m.cor}"></i>`).join('');
   $('leg').innerHTML = lista.map(([uid, m]) => `<span style="--c:${m.cor}">${esc(m.nome)} ${m.humorDia === st.dia ? esc(m.humor || '') : ''} ${Math.min(100, Math.round((st.porPessoa[uid] || 0) / st.vida * 100))}%</span>`).join('') || '<span>Ninguém no grupo ainda. Convide pelo código na aba Grupo.</span>';
   const cr = corrente();
-  $('corrN').textContent = cr.n;
+  contar($('corrN'), cr.n);
   $('corr').innerHTML = cr.ult7.map(c => `<i class="${c ? 'ok' : ''}"></i>`).join('');
-  $('meuXp').textContent = eu ? (st.porPessoa[S.user.uid] || 0) : st.dano;
+  contar($('meuXp'), eu ? (st.porPessoa[S.user.uid] || 0) : st.dano);
   $('meuXpTxt').textContent = eu ? 'seu XP na semana' : 'dano do grupo na semana';
 }
 
@@ -258,9 +264,9 @@ function desenharGrafico() {
     const ult = S.medidas.pesagens.slice(-1)[0];
     s.innerHTML = ult
       ? `<circle cx="${W / 2}" cy="${H / 2 - 8}" r="9" fill="var(--ok)"/>` +
-        `<text x="${W / 2}" y="${H / 2 + 22}" text-anchor="middle" font-size="15" font-weight="600" fill="var(--ink)" font-family="Inter">${String(ult.kg).replace('.', ',')} kg · ${ult.d.slice(8)}/${ult.d.slice(5, 7)}</text>` +
-        `<text x="${W / 2}" y="${H / 2 + 44}" text-anchor="middle" font-size="13" fill="var(--muted)" font-family="Inter">A linha da tendência aparece a partir da 2ª semana</text>`
-      : `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" font-size="14" fill="var(--muted)" font-family="Inter">Registre sua primeira pesagem abaixo</text>`;
+        `<text x="${W / 2}" y="${H / 2 + 22}" text-anchor="middle" font-size="15" font-weight="600" fill="var(--ink)" font-family="Nunito">${String(ult.kg).replace('.', ',')} kg · ${ult.d.slice(8)}/${ult.d.slice(5, 7)}</text>` +
+        `<text x="${W / 2}" y="${H / 2 + 44}" text-anchor="middle" font-size="13" fill="var(--muted)" font-family="Nunito">A linha da tendência aparece a partir da 2ª semana</text>`
+      : `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" font-size="14" fill="var(--muted)" font-family="Nunito">Registre sua primeira pesagem abaixo</text>`;
     return;
   }
   const tend = pes.map((_, i) => { const a = pes.slice(Math.max(0, i - 3), i + 1); return a.reduce((x, y) => x + y, 0) / a.length; });
@@ -271,8 +277,8 @@ function desenharGrafico() {
   const seta = [{ desce: '↘ descendo', sobe: '↗ subindo', estavel: '→ estável' }[dir], dir === bom ? 'var(--ok)' : 'var(--muted)'];
   s.innerHTML = pes.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="var(--muted)" opacity=".45"/>`).join('') +
     `<polyline points="${tend.map((v, i) => x(i) + ',' + y(v)).join(' ')}" fill="none" stroke="var(--ok)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>` +
-    `<text x="${pad}" y="16" font-size="13" fill="var(--muted)" font-family="Inter">${pes.length} semanas</text>` +
-    `<text x="${W - pad}" y="16" font-size="13" text-anchor="end" fill="${seta[1]}" font-family="Inter" font-weight="600">tendência ${seta[0]}</text>`;
+    `<text x="${pad}" y="16" font-size="13" fill="var(--muted)" font-family="Nunito">${pes.length} semanas</text>` +
+    `<text x="${W - pad}" y="16" font-size="13" text-anchor="end" fill="${seta[1]}" font-family="Nunito" font-weight="600">tendência ${seta[0]}</text>`;
 }
 new ResizeObserver(desenharGrafico).observe($('graf'));
 const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -475,6 +481,8 @@ async function registrarTreino({ ativ, min, int, foto = '', rapido = '' }) {
       rapido, voltou, dia: st.dia, semana: st.semana, reacoes: {}, criadoEm: serverTimestamp()
     });
     b.update(doc(db, 'grupos', S.grupo.id, 'membros', S.user.uid), { ultimoTreino: st.dia, xpTotal: increment(r.xp) });
+    const nivelAntes = nivelDe(eu.xpTotal), nivelDepois = nivelDe((eu.xpTotal || 0) + r.xp);
+    if (nivelDepois > nivelAntes) setTimeout(() => mostrarNivel(nivelDepois), completa ? 2900 : 1300);
     const dano = Math.min(r.xp, st.dd.restanteHoje(S.user.uid, st.dia));
     const pc = b.commit(); // grava; o celular mostra na hora mesmo sem internet e sincroniza depois
     S.fotoTreino = null; $('addFotoTxt').textContent = '📷 Foto do treino (opcional)';
@@ -826,10 +834,10 @@ function desenharBioGraf(lista) {
     const pts = lista.map((m, i) => [i, m[id]]).filter(p => p[1] != null); if (pts.length < 2) return '';
     const vs = pts.map(p => p[1]), mn = Math.min(...vs) - .5, mx = Math.max(...vs) + .5, y0 = k * meio + 22, h = meio - 34;
     const x = i => pad + i * (W - pad * 2) / (lista.length - 1), y = v => y0 + (mx - v) * h / (mx - mn);
-    return `<text x="${pad}" y="${y0 - 6}" font-size="12" fill="${cor}" font-family="Inter" font-weight="600">${nome}</text>` +
+    return `<text x="${pad}" y="${y0 - 6}" font-size="12" fill="${cor}" font-family="Nunito" font-weight="600">${nome}</text>` +
       `<polyline points="${pts.map(p => x(p[0]) + ',' + y(p[1])).join(' ')}" fill="none" stroke="${cor}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` +
       pts.map(p => `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="3.5" fill="${cor}"/>`).join('') +
-      `<text x="${W - pad}" y="${y0 - 6}" text-anchor="end" font-size="12" fill="var(--muted)" font-family="Inter">${fmtN(vs[vs.length - 1], 1)}</text>`;
+      `<text x="${W - pad}" y="${y0 - 6}" text-anchor="end" font-size="12" fill="var(--muted)" font-family="Nunito">${fmtN(vs[vs.length - 1], 1)}</text>`;
   }).join('');
 }
 const bioIds = ['peso', 'gordura', 'musculo', 'visceral', 'agua', 'tmb'];
@@ -880,6 +888,24 @@ document.querySelectorAll('.topico').forEach(d => d.addEventListener('toggle', (
   document.querySelectorAll('.topico[open]').forEach(o => { if (o !== d) o.open = false; });
   requestAnimationFrame(() => { desenharGrafico(); if (d.dataset.t === 'bio') desenharBio(); d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
 }));
+
+// ---------- tela de subir de nível ----------
+const FRASES_NIVEL = ['Cada treino conta. Olha você aí!', 'Constância é o seu superpoder.', 'O chefão está começando a ficar preocupado.', 'Você está virando referência no grupo!', 'Nível de quem não desiste.'];
+function mostrarNivel(n) {
+  $('nivelNum').textContent = n;
+  $('nivelTxt').textContent = FRASES_NIVEL[(n - 2) % FRASES_NIVEL.length];
+  abrirCena('cenaNivel'); confete(); bip(660, .12); setTimeout(() => bip(990, .18), 140);
+}
+$('nivelFechar').onclick = () => fecharCena('cenaNivel');
+
+// ---------- números que sobem contando ----------
+function contar(el, ate) {
+  const de = +el.dataset.v || 0; el.dataset.v = ate;
+  if (de === ate || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = ate; return; }
+  const t0 = performance.now(), dur = 700;
+  const passo = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - (1 - k) ** 3; el.textContent = Math.round(de + (ate - de) * e); if (k < 1) requestAnimationFrame(passo); };
+  requestAnimationFrame(passo);
+}
 
 // =====================================================================
 // CLIQUES GERAIS

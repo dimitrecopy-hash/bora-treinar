@@ -91,7 +91,7 @@ export function monstro(dano, golpe, n, c) {
     const curativo = (x, y, r) => `<g transform="translate(${x} ${y}) rotate(${r})"><rect x="-22" y="-8" width="44" height="16" rx="8" fill="#f3c99b" stroke="#c99b6b" stroke-width="2"/><rect x="-8" y="-8" width="16" height="16" fill="#e7b483"/><circle cx="-3" cy="-3" r="1.4" fill="#c99b6b"/><circle cx="3" cy="3" r="1.4" fill="#c99b6b"/><circle cx="3" cy="-3" r="1.4" fill="#c99b6b"/><circle cx="-3" cy="3" r="1.4" fill="#c99b6b"/></g>`;
     const lugares = [[176,58,-25],[100,112,20],[214,120,-10],[150,40,8],[84,140,-30],[222,92,35]];
     const mordidas = [[92,62],[212,72],[88,110],[216,108],[150,34],[112,40]];
-    const T = (x, y, txt, cor = '#ffd23f', sz = 22) => `<text x="${x}" y="${y}" fill="${cor}" font-family="Baloo 2" font-size="${sz}" font-weight="800">${txt}</text>`;
+    const T = (x, y, txt, cor = '#ffd23f', sz = 22) => `<text x="${x}" y="${y}" fill="${cor}" font-family="Nunito" font-size="${sz}" font-weight="800">${txt}</text>`;
     const pupilas = (dx = 0, dy = 0) => `<circle cx="128" cy="86" r="15" fill="#fff"/><circle cx="178" cy="86" r="15" fill="#fff"/><circle cx="${131 + dx}" cy="${88 + dy}" r="7" fill="#1c1f26"/><circle cx="${181 + dx}" cy="${88 + dy}" r="7" fill="#1c1f26"/><circle cx="${133 + dx}" cy="${85 + dy}" r="2.4" fill="#fff"/><circle cx="${183 + dx}" cy="${85 + dy}" r="2.4" fill="#fff"/>`;
     let rosto, extra, bracos = '';
     if (golpe) {
@@ -121,7 +121,10 @@ export function monstro(dano, golpe, n, c) {
       : lugares.slice(0, n).map(l => curativo(...l)).join('');
     return `<svg class="m" viewBox="0 0 300 170" role="img" aria-label="${c.nome}">
       <ellipse cx="150" cy="160" rx="90" ry="8" fill="#000" opacity=".35"/>
-      ${bracos}${cp.fundo}${c.mordida ? marcas : ''}${rosto}${cp.frente}${c.mordida ? '' : marcas}${extra}
+      ${bracos}${cp.fundo}
+      <ellipse cx="118" cy="68" rx="30" ry="16" fill="#fff" opacity=".16" transform="rotate(-20 118 68)"/>
+      <path d="M78 150 Q150 166 222 150 L222 156 Q150 172 78 156Z" fill="#000" opacity=".12"/>
+      ${c.mordida ? marcas : ''}${rosto}${cp.frente}${c.mordida ? '' : marcas}${extra}
     </svg>`;
   }
 

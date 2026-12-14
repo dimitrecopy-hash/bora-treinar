@@ -3,14 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#ff4d2e">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
 <meta name="description" content="Treinem juntos e derrubem o chefão da semana.">
 <title>Bora Treinar</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
 
 /* VOICE: jogo de equipe, animado, nunca culpa ninguém
@@ -24,11 +25,11 @@
   --acc:#ff4d2e;--xp:#2b59ff;--ok:#16a34a}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--zone);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--zone);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
 .app{max-width:480px;margin:0 auto;min-height:100vh;background:var(--bg);padding-bottom:84px;position:relative}
 .aviso{font-size:13px;color:var(--muted);text-align:center;padding:8px 16px;background:var(--zone)}
 .sim{display:flex;justify-content:center;align-items:center;gap:6px;margin-top:6px;flex-wrap:wrap}
-.sim button{min-height:34px;border-radius:17px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 13px Inter;padding:0 12px;cursor:pointer}
+.sim button{min-height:34px;border-radius:17px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 13px Nunito;padding:0 12px;cursor:pointer}
 .sim button.on{border-color:var(--acc);color:var(--acc)}
 .notif{background:light-dark(#eef0f4,#20262e);border-radius:18px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start;margin-top:8px}
 .notif .ic{width:40px;height:40px;border-radius:10px;background:#1c1f26;flex:none;overflow:hidden}
@@ -38,38 +39,38 @@ body{margin:0;background:var(--zone);color:var(--ink);font:16px/1.5 Inter,system
 .notif p{margin:2px 0 0;font-size:15px}
 .calcas{display:flex;align-items:flex-end;gap:6px;overflow-x:auto;padding:4px 0 8px}
 .calcas div{flex:none;min-width:62px;text-align:center;background:var(--zone);border-radius:14px;padding:10px 6px}
-.calcas b{display:block;font:800 26px/1 'Baloo 2'}
+.calcas b{display:block;font:800 26px/1 Nunito}
 .calcas small{color:var(--muted);font-size:12px}
 .calcas div.novo{background:color-mix(in srgb,var(--ok) 16%,var(--zone));outline:2px solid var(--ok)}
 .calcas i{font-style:normal;color:var(--muted);align-self:center}
-select{font:16px Inter;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:120px}
+select{font:16px Nunito;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:120px}
 .regras{font-size:13px;color:var(--muted);margin:8px 0 0;padding-left:18px}
 .topo{display:flex;justify-content:space-between;align-items:center;padding:14px 18px 4px;gap:10px}
-.topo h1{font:800 26px/1 'Baloo 2',sans-serif;margin:0}
+.topo h1{font:800 26px/1 Nunito,sans-serif;margin:0}
 .topo h1 b{color:var(--acc)}
-.eu{display:flex;align-items:center;gap:8px;font:600 14px Inter}
+.eu{display:flex;align-items:center;gap:8px;font:600 14px Nunito}
 .tela{padding:8px 18px 20px;display:none}.tela.on{display:block}
-h2{font:800 22px/1.15 'Baloo 2',sans-serif;margin:14px 0 8px}
+h2{font:800 22px/1.15 Nunito,sans-serif;margin:14px 0 8px}
 .sub{color:var(--muted);font-size:14px;margin:0 0 10px}
 /* avatar + adesivo */
-.av{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font:800 18px 'Baloo 2';position:relative;background-size:cover;background-position:center}
+.av{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font:800 18px Nunito;position:relative;background-size:cover;background-position:center}
 .av.p{width:34px;height:34px;font-size:15px}
 .av.g{width:96px;height:96px;font-size:36px}
 .av .st{position:absolute;right:-6px;bottom:-4px;font-size:18px;line-height:1;background:var(--bg);border-radius:50%;padding:2px;box-shadow:0 1px 3px #0003}
 .av.p .st{font-size:14px;right:-7px;bottom:-5px}
 .av.g .st{font-size:30px;right:-4px;bottom:-2px}
 .humor{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;scroll-snap-type:x mandatory}
-.humor button{flex:none;scroll-snap-align:start;min-width:64px;min-height:64px;border-radius:16px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:grid;place-items:center;font:600 11px Inter;padding:4px}
+.humor button{flex:none;scroll-snap-align:start;min-width:64px;min-height:64px;border-radius:16px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:grid;place-items:center;font:600 11px Nunito;padding:4px}
 .humor button span{font-size:26px;line-height:1.1}
 .humor button.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--card))}
 /* chefão */
 .boss{background:#1c1f26;color:#fff;border-radius:20px;padding:16px;position:relative;overflow:hidden}
-.boss .nome{font:800 22px 'Baloo 2',sans-serif;margin:0}
+.boss .nome{font:800 22px Nunito,sans-serif;margin:0}
 .boss{--mord:#1c1f26}.ringue{--mord:#1b1d22}.notif .ic{--mord:#1c1f26}
 .boss small{opacity:.75}
 .boss .aquece{opacity:1;color:#ffd23f;font-weight:600}
 .boss .m.apanha{animation:apanha .5s both}
-.minipow{position:absolute;right:18px;top:64px;font:800 34px/1 'Baloo 2';color:#ffd23f;-webkit-text-stroke:2px #1c1f26;transform:scale(0) rotate(-8deg);pointer-events:none}
+.minipow{position:absolute;right:18px;top:64px;font:800 34px/1 Nunito;color:#ffd23f;-webkit-text-stroke:2px #1c1f26;transform:scale(0) rotate(-8deg);pointer-events:none}
 .minipow.on{animation:pow .5s cubic-bezier(.2,1.6,.4,1) forwards}
 .boss .m{display:block;width:100%;height:170px}
 .vida{height:16px;background:#3a3f4a;border-radius:9px;overflow:hidden;margin-top:6px}
@@ -82,59 +83,59 @@ h2{font:800 22px/1.15 'Baloo 2',sans-serif;margin:14px 0 8px}
 /* blocos */
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
 .box{background:var(--zone);border-radius:16px;padding:14px}
-.box b{font:800 28px/1 'Baloo 2',sans-serif;display:block}
+.box b{font:800 28px/1 Nunito,sans-serif;display:block}
 .box span{font-size:13px;color:var(--muted)}
 .corrente{display:flex;gap:6px;margin-top:8px}
 .corrente i{flex:1;height:10px;border-radius:5px;background:var(--line)}
 .corrente i.ok{background:var(--ok)}
-.btn{display:block;width:100%;min-height:52px;border:0;border-radius:14px;background:var(--acc);color:#fff;font:800 19px 'Baloo 2',sans-serif;cursor:pointer;margin-top:14px}
+.btn{display:block;width:100%;min-height:52px;border:0;border-radius:14px;background:var(--acc);color:#fff;font:800 19px Nunito,sans-serif;cursor:pointer;margin-top:14px}
 .btn.sec{background:var(--zone);color:var(--ink);font-size:16px}
 button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid var(--xp);outline-offset:2px}
 /* registrar */
 .ativs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.ativ{min-height:60px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:600 13px Inter;cursor:pointer;padding:6px}
+.ativ{min-height:60px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:600 13px Nunito;cursor:pointer;padding:6px}
 .ativ.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--card))}
-.lbl{font:600 14px Inter;margin:16px 0 6px;display:block}
+.lbl{font:600 14px Nunito;margin:16px 0 6px;display:block}
 .tempo{display:flex;align-items:center;gap:10px}
-.tempo button{width:48px;height:48px;border-radius:50%;border:0;background:var(--zone);color:var(--ink);font:800 22px 'Baloo 2';cursor:pointer}
-.tempo output{flex:1;text-align:center;font:800 34px 'Baloo 2'}
+.tempo button{width:48px;height:48px;border-radius:50%;border:0;background:var(--zone);color:var(--ink);font:800 22px Nunito;cursor:pointer}
+.tempo output{flex:1;text-align:center;font:800 34px Nunito}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.seg button{min-height:46px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Inter;cursor:pointer}
+.seg button{min-height:46px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Nunito;cursor:pointer}
 .seg button.on{border-color:var(--xp);color:var(--xp)}
 .previa{display:flex;gap:10px;margin-top:16px}
 .previa div{flex:1;background:var(--zone);border-radius:14px;padding:12px;text-align:center}
-.previa b{font:800 26px 'Baloo 2';display:block;color:var(--xp)}
+.previa b{font:800 26px Nunito;display:block;color:var(--xp)}
 .previa div+div b{color:var(--ink)}
 .previa span{font-size:12px;color:var(--muted)}
 /* mural / grupo / perfil */
 .post{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
 .post p{margin:0}.post small{color:var(--muted)}
 .reac{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
-.reac button{min-height:36px;border-radius:18px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 13px Inter;cursor:pointer;padding:0 12px}
+.reac button{min-height:36px;border-radius:18px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 13px Nunito;cursor:pointer;padding:0 12px}
 .reac button.on{border-color:var(--acc);color:var(--acc)}
 .membro{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
 .membro div.t{flex:1}.membro small{color:var(--muted)}
 .dest{display:grid;gap:8px}
 .dest div{background:var(--zone);border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .dest div span{color:var(--muted);font-size:14px}
-.codigo{font:800 26px 'Baloo 2';letter-spacing:.08em;text-align:center;background:var(--zone);border-radius:14px;padding:12px;margin-top:8px}
+.codigo{font:800 26px Nunito;letter-spacing:.08em;text-align:center;background:var(--zone);border-radius:14px;padding:12px;margin-top:8px}
 .fig{position:relative;height:170px;background:var(--zone);border-radius:16px}
 .fig svg{position:absolute;inset:0;width:100%;height:100%}
 .linha{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);gap:10px}
-input[type=time],input[type=number],input[type=text]{font:16px Inter;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:140px}
+input[type=time],input[type=number],input[type=text]{font:16px Nunito;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:140px}
 input.full{width:100%}
 /* cadastro */
 .foto{display:grid;justify-items:center;gap:8px;margin:10px 0 6px;cursor:pointer}
 .foto input{position:absolute;opacity:0;width:1px;height:1px}
-.foto span{font:600 14px Inter;color:var(--xp)}
-.campo{display:grid;gap:4px;margin-top:12px;font:600 14px Inter}
+.foto span{font:600 14px Nunito;color:var(--xp)}
+.campo{display:grid;gap:4px;margin-top:12px;font:600 14px Nunito}
 .campo small{font-weight:400;color:var(--muted)}
 .check{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:14px}
 .check input{width:22px;height:22px;flex:none;margin-top:2px}
 /* abas */
 nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:5}
 nav.off{display:none}
-nav button{border:0;background:none;color:var(--muted);font:600 11px Inter;min-height:52px;cursor:pointer;display:grid;place-items:center;gap:2px}
+nav button{border:0;background:none;color:var(--muted);font:600 11px Nunito;min-height:52px;cursor:pointer;display:grid;place-items:center;gap:2px}
 nav button svg{width:22px;height:22px}
 nav button.on{color:var(--acc)}
 nav button.mais svg{width:40px;height:40px;color:#fff;background:var(--acc);border-radius:50%;padding:8px}
@@ -148,7 +149,7 @@ nav button.mais svg{width:40px;height:40px;color:#fff;background:var(--acc);bord
 .ringue .m.apanha{animation:apanha .5s both}
 .ringue .m.fica{animation:none}
 .luva{position:absolute;left:-60%;top:30%;width:42%;animation:soco .62s .45s linear both}
-.pow{position:absolute;left:50%;top:6%;transform:translateX(-50%) scale(0);font:800 64px/1 'Baloo 2',sans-serif;color:#ffd23f;-webkit-text-stroke:3px #1c1f26;text-shadow:0 6px 0 #ff4d2e;white-space:nowrap}
+.pow{position:absolute;left:50%;top:6%;transform:translateX(-50%) scale(0);font:800 64px/1 Nunito,sans-serif;color:#ffd23f;-webkit-text-stroke:3px #1c1f26;text-shadow:0 6px 0 #ff4d2e;white-space:nowrap}
 .pow.on{animation:pow .7s cubic-bezier(.2,1.6,.4,1) forwards}
 .pow small{display:block;font-size:30px;text-align:center;color:#fff;-webkit-text-stroke:2px #1c1f26;text-shadow:none}
 .estrelas{position:absolute;inset:0;pointer-events:none}
@@ -164,13 +165,13 @@ nav button.mais svg{width:40px;height:40px;color:#fff;background:var(--acc);bord
 
 /* ---- app real ---- */
 .centro{min-height:70vh;display:grid;place-items:center;text-align:center;padding:24px}
-.logo{font:800 40px/1 'Baloo 2',sans-serif;margin:0}.logo b{color:var(--acc)}
+.logo{font:800 40px/1 Nunito,sans-serif;margin:0}.logo b{color:var(--acc)}
 .btn.google{background:var(--card);color:var(--ink);border:2px solid var(--line);display:flex;align-items:center;justify-content:center;gap:10px}
-.btn.link{background:none;color:var(--xp);font:600 15px Inter;min-height:44px;margin-top:6px}
+.btn.link{background:none;color:var(--xp);font:600 15px Nunito;min-height:44px;margin-top:6px}
 .ou{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin:18px 0 4px}.ou::before,.ou::after{content:"";flex:1;height:1px;background:var(--line)}
 .erro{color:var(--acc);font-size:14px;min-height:20px;margin:8px 0 0}
 .carta{background:var(--zone);border-radius:16px;padding:16px;margin-top:14px}
-.carta h3{font:800 19px 'Baloo 2';margin:0 0 4px}
+.carta h3{font:800 19px Nunito;margin:0 0 4px}
 .oculto{display:none!important}
 .vazio{color:var(--muted);text-align:center;padding:28px 10px}
 .bonus{color:var(--ok);font-weight:600;font-size:14px;text-align:center;margin-top:8px;min-height:20px}
@@ -184,52 +185,52 @@ a{color:var(--xp)}
 .topico{background:var(--zone);border-radius:16px;overflow:hidden}
 .topico summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:58px;padding:10px 16px;cursor:pointer}
 .topico summary::-webkit-details-marker{display:none}
-.topico summary::after{content:"›";margin-left:auto;font:800 24px/1 'Baloo 2';color:var(--muted);transition:transform .2s}
+.topico summary::after{content:"›";margin-left:auto;font:800 24px/1 Nunito;color:var(--muted);transition:transform .2s}
 .topico[open] summary::after{transform:rotate(90deg)}
-.topico .ti{font:800 18px 'Baloo 2';flex:none}
+.topico .ti{font:800 18px Nunito;flex:none}
 .topico .rs{color:var(--muted);font-size:13px;text-align:right;margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .topico .ct{padding:0 16px 16px;background:var(--bg);border-top:1px solid var(--line)}
 .topico .ct>.sub:first-child,.topico .ct>.seg:first-child{margin-top:12px}
 .topico .carta{background:var(--zone)}
 #blocoMedidas{display:grid;gap:10px}
-.biotab{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.biotab div{background:var(--bg);border-radius:12px;padding:8px 10px}.biotab b{font:800 20px 'Baloo 2';display:block}.biotab span{font-size:12px;color:var(--muted)}.biotab i{font-style:normal;font-size:13px;font-weight:600}
+.biotab{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.biotab div{background:var(--bg);border-radius:12px;padding:8px 10px}.biotab b{font:800 20px Nunito;display:block}.biotab span{font-size:12px;color:var(--muted)}.biotab i{font-style:normal;font-size:13px;font-weight:600}
 
 /* ---- treino rápido, banners, baú, domingo ---- */
 .btn.raio{background:linear-gradient(90deg,#ff4d2e,#ff8a3d)}
 .banner{border-radius:14px;padding:12px 14px;margin-top:10px;font-size:15px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .banner.cut{background:color-mix(in srgb,var(--xp) 14%,var(--zone))}
 .banner.combo{background:color-mix(in srgb,#ffd23f 28%,var(--zone))}
-.banner button{min-height:40px;border:0;border-radius:10px;background:var(--acc);color:#fff;font:600 14px Inter;padding:0 14px;cursor:pointer}
+.banner button{min-height:40px;border:0;border-radius:10px;background:var(--acc);color:#fff;font:600 14px Nunito;padding:0 14px;cursor:pointer}
 .rot{background:var(--zone);border-radius:16px;padding:14px;margin-top:8px}
 .rot ol{margin:8px 0 0;padding-left:22px;font-size:15px}.rot li{padding:2px 0}
 .relogio{text-align:center;padding:10px 0}
 .relogio .em{font-size:72px;line-height:1.1}
-.relogio .nm{font:800 28px/1.15 'Baloo 2';margin:6px 0 2px}
+.relogio .nm{font:800 28px/1.15 Nunito;margin:6px 0 2px}
 .relogio .dc{color:var(--muted);font-size:15px;min-height:44px}
-.relogio .tm{font:800 84px/1 'Baloo 2';color:var(--acc);font-variant-numeric:tabular-nums}
+.relogio .tm{font:800 84px/1 Nunito;color:var(--acc);font-variant-numeric:tabular-nums}
 .relogio .tm.desc{color:var(--ok)}
-.relogio .fase{font:800 20px 'Baloo 2';letter-spacing:.02em}
+.relogio .fase{font:800 20px Nunito;letter-spacing:.02em}
 .relogio .prox{color:var(--muted);font-size:14px;margin-top:6px}
 .progresso{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin:14px 0}
 .progresso i{display:block;height:100%;background:var(--acc);width:0;transition:width .4s}
 .fotoTreino{display:block;width:100%;max-height:340px;object-fit:cover;border-radius:12px;margin-top:8px}
-.selo{display:inline-block;font:600 12px Inter;border-radius:10px;padding:2px 8px;margin:4px 6px 0 0;background:var(--zone)}
-.addFoto{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:2px dashed var(--line);border-radius:14px;margin-top:14px;cursor:pointer;color:var(--muted);font:600 15px Inter;position:relative}
+.selo{display:inline-block;font:600 12px Nunito;border-radius:10px;padding:2px 8px;margin:4px 6px 0 0;background:var(--zone)}
+.addFoto{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:2px dashed var(--line);border-radius:14px;margin-top:14px;cursor:pointer;color:var(--muted);font:600 15px Nunito;position:relative}
 .addFoto input{position:absolute;opacity:0;width:1px;height:1px}
 .addFoto img{height:40px;width:40px;object-fit:cover;border-radius:8px}
-.cutucar{min-height:38px;border-radius:19px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 13px Inter;padding:0 12px;cursor:pointer}
+.cutucar{min-height:38px;border-radius:19px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 13px Nunito;padding:0 12px;cursor:pointer}
 .cutucar:disabled{opacity:.5}
 .estante{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
 .trofeu{background:#1c1f26;color:#fff;border-radius:14px;padding:8px;text-align:center;font-size:13px}
 .trofeu svg{width:100%;height:70px}
-.trofeu b{display:block;font:800 15px 'Baloo 2'}
+.trofeu b{display:block;font:800 15px Nunito}
 .trofeu.perdeu{opacity:.55}
 .cena{position:fixed;inset:0;z-index:25;display:none;place-items:center;background:rgba(10,12,16,.88);color:#fff;overflow:auto;padding:18px}
 .cena.on{display:grid;animation:fundo .3s}
 .cena .cx{max-width:420px;width:100%;text-align:center}
 .cena h2{color:#fff;font-size:30px}
 .cena p{font-size:17px;line-height:1.5}
-.cena .grande{font:800 22px/1.3 'Baloo 2';color:#ffd23f}
+.cena .grande{font:800 22px/1.3 Nunito;color:#ffd23f}
 .cena .btn{max-width:420px}
 .bau{width:220px;height:190px;margin:10px auto;cursor:pointer;display:block}
 .bau .tampa{transform-origin:40px 78px;transition:transform .7s cubic-bezier(.2,1.6,.4,1)}
@@ -240,6 +241,108 @@ a{color:var(--xp)}
 @keyframes cai{to{transform:translateY(110vh) rotate(720deg)}}
 @media(prefers-reduced-motion:reduce){.confete{display:none}.bau .tampa{transition:none}}
 
+
+/* =====================================================================
+   VISUAL 2.0 — suave, animado e adulto (inspirado no jeito do Duolingo)
+   Cores: coral (ação), verde (progresso), violeta (XP/nível), sol (destaque)
+   ===================================================================== */
+:root{--bg:light-dark(#ffffff,#111318);--zone:light-dark(#f4f5f8,#1b1e26);--card:light-dark(#ffffff,#181b22);
+  --ink:light-dark(#1f2330,#eef0f5);--muted:light-dark(#6b7180,#9aa1b2);--line:light-dark(#e6e8ee,#2b2f3a);
+  --acc:#ff5a36;--acc-d:#d9431f;--ok:#22b573;--ok-d:#17945a;--xp:#6c5ce7;--xp-d:#5143c4;--sol:#ffb020;--sol-d:#d98e00;
+  --raio:18px}
+body{background:var(--bg);font-family:Nunito,system-ui,sans-serif;font-weight:600;-webkit-tap-highlight-color:transparent}
+.app{background:var(--bg)}
+h2{font:900 22px/1.2 Nunito,sans-serif;letter-spacing:-.01em;margin:18px 0 10px}
+.sub{font-weight:600}
+.tela.on{animation:entraTela .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes entraTela{from{opacity:0;transform:translateY(10px)}}
+/* topo estilo jogo */
+.topo{position:sticky;top:0;z-index:4;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);padding:10px 16px;border-bottom:2px solid var(--line)}
+.topo h1{font:900 22px/1 Nunito,sans-serif;letter-spacing:-.02em}
+.hud{display:flex;align-items:center;gap:12px}
+.hud .st{display:flex;align-items:center;gap:4px;font:900 16px Nunito;color:var(--muted)}
+.hud .st svg{width:22px;height:22px}
+.hud .st.fogo{color:var(--sol)}.hud .st.niv{color:var(--xp)}
+.av.p{width:36px;height:36px;box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--xp)}
+/* botões com profundidade */
+.btn{border-radius:16px;font:900 17px Nunito,sans-serif;letter-spacing:.02em;text-transform:none;min-height:54px;background:var(--acc);box-shadow:0 4px 0 var(--acc-d);transition:transform .08s,box-shadow .08s;margin-top:16px}
+.btn:active{transform:translateY(4px);box-shadow:0 0 0 var(--acc-d)}
+.btn.raio{background:var(--ok);box-shadow:0 4px 0 var(--ok-d)}
+.btn.raio:active{box-shadow:0 0 0 var(--ok-d)}
+.btn.sec{background:var(--card);color:var(--ink);border:2px solid var(--line);box-shadow:0 4px 0 var(--line);font-size:16px}
+.btn.sec:active{box-shadow:0 0 0 var(--line)}
+.btn.link{box-shadow:none;background:none;color:var(--xp);font-weight:800}
+.btn.google{box-shadow:0 4px 0 var(--line)}
+.btn:disabled{opacity:.6}
+/* cartões no estilo "borda e superfície", sem sombra pesada */
+.box,.carta,.rot,.dest div,.codigo,.fig,.previa div,.dono,.banner,.trofeu,.calcas div{border-radius:var(--raio)}
+.box{background:var(--card);border:2px solid var(--line)}
+.box b{font:900 30px/1 Nunito}
+.carta,.rot{background:var(--card);border:2px solid var(--line)}
+.dest div{background:var(--card);border:2px solid var(--line)}
+.codigo{font:900 28px Nunito;background:var(--card);border:2px dashed var(--line);color:var(--xp)}
+/* chefão: arena */
+.boss{background:radial-gradient(120% 90% at 50% 0%,#3d3480 0%,#25224a 55%,#1c1a36 100%);border-radius:24px;padding:16px 16px 14px;box-shadow:0 6px 0 #14122a}
+.boss .nome{font:900 24px Nunito;letter-spacing:-.01em}
+.boss small{font-weight:700}
+.vida{height:22px;border-radius:12px;background:#15132b;border:2px solid #4a4290;position:relative;margin-top:10px}
+.vida i{background:linear-gradient(180deg,#ff8a6b,#ff5a36 55%,#e0441f);border-radius:10px;box-shadow:inset 0 3px 0 rgba(255,255,255,.35);transition:width .9s cubic-bezier(.2,.9,.2,1)}
+.vidat{font-weight:800}
+.fatias{height:12px;border-radius:7px}
+/* humor em chips menores */
+.humor button{min-width:58px;min-height:58px;border-radius:16px;border:2px solid var(--line);font-weight:700}
+.humor button.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--card));box-shadow:0 3px 0 var(--acc-d)}
+.humor button span{font-size:24px}
+/* seleções */
+.ativ,.seg button{border-radius:14px;border:2px solid var(--line);box-shadow:0 3px 0 var(--line);font-weight:800;transition:transform .08s}
+.ativ:active,.seg button:active{transform:translateY(3px);box-shadow:none}
+.ativ.on{border-color:var(--acc);color:var(--acc-d);box-shadow:0 3px 0 var(--acc)}
+.seg button.on{border-color:var(--xp);color:var(--xp);box-shadow:0 3px 0 var(--xp)}
+.tempo button{background:var(--card);border:2px solid var(--line);box-shadow:0 3px 0 var(--line)}
+.tempo output{font:900 40px Nunito}
+.previa div{background:var(--card);border:2px solid var(--line)}
+.previa b{font:900 28px Nunito}
+/* navegação */
+nav{border-top:2px solid var(--line);padding-top:4px}
+nav button{font:800 11px Nunito;border-radius:14px;margin:0 3px}
+nav button.on{color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
+nav button svg{width:24px;height:24px}
+nav button.mais{background:none}
+nav button.mais svg{width:46px;height:46px;border-radius:15px;box-shadow:0 4px 0 var(--acc-d);padding:10px}
+/* mural, membros */
+.post{padding:14px 0;border-bottom:2px solid var(--line)}
+.reac button{border:2px solid var(--line);border-radius:12px;font-weight:800;box-shadow:0 2px 0 var(--line)}
+.membro{border-bottom:2px solid var(--line)}
+.selo{background:var(--zone);font-weight:800;border-radius:8px}
+.cutucar{border:2px solid var(--line);box-shadow:0 2px 0 var(--line);font-weight:800}
+/* perfil em tópicos com ícone */
+.topico{background:var(--card);border:2px solid var(--line);border-radius:var(--raio)}
+.topico[open]{border-color:color-mix(in srgb,var(--xp) 35%,var(--line))}
+.topico .ti{font:900 17px Nunito;display:flex;align-items:center;gap:10px}
+.ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none}
+.ico svg{width:20px;height:20px}
+.topico .ct{background:var(--card);border-top:2px solid var(--line)}
+.topico .carta{background:var(--zone);border:0}
+/* inputs */
+input[type=time],input[type=number],input[type=text],input[type=email],input[type=password],input[type=date],select{border:2px solid var(--line);border-radius:14px;font:700 16px Nunito;background:var(--card)}
+input:focus{border-color:var(--xp);outline:none}
+/* banners */
+.banner{border:2px solid transparent;font-weight:700}
+.banner.cut{border-color:color-mix(in srgb,var(--xp) 30%,transparent)}
+.banner.combo{background:color-mix(in srgb,var(--sol) 18%,var(--card));border-color:color-mix(in srgb,var(--sol) 45%,transparent)}
+.banner button{border-radius:12px;box-shadow:0 3px 0 var(--acc-d);font:800 14px Nunito}
+/* treino rápido */
+.relogio .tm{font:900 92px/1 Nunito}
+.relogio .nm{font:900 28px/1.15 Nunito}
+.progresso{height:14px;border-radius:8px}
+.progresso i{background:var(--ok);border-radius:8px}
+/* toast */
+.toast{border-radius:16px;font-weight:800;background:#1f2330}
+/* subir de nível */
+.nivelup .num{font:900 110px/1 Nunito;color:var(--sol);text-shadow:0 6px 0 var(--sol-d);animation:pula .7s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes pula{from{transform:scale(.3);opacity:0}}
+.xpConta{font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){.tela.on,.nivelup .num{animation:none}.btn,.vida i{transition:none}}
 </style>
 </head>
 <body>
@@ -251,7 +354,7 @@ a{color:var(--xp)}
      js/jogo.js = regras do jogo · js/chefoes.js = os monstros.
 -->
 <div class="app">
-  <div class="topo" id="topo"><h1>Bora <b>Treinar</b></h1><span class="eu" id="eu"></span></div>
+  <div class="topo" id="topo"><h1>Bora <b>Treinar</b></h1><div class="hud" id="eu"></div></div>
 
   <!-- CARREGANDO -->
   <section class="tela on" id="t-carregando"><div class="centro"><div><p class="logo">Bora <b>Treinar</b></p><p class="sub" id="msgCarregando">Carregando…</p></div></div></section>
@@ -327,7 +430,7 @@ a{color:var(--xp)}
     <div id="banners"></div>
     <div class="dono oculto" id="avisoDono">Você é o dono do grupo e não joga: aqui você acompanha tudo, sem registrar treinos.</div>
     <div id="botoesTreino">
-      <button class="btn raio" data-ir="rapido">⚡ Treino rápido de 10 min em casa</button>
+      <button class="btn raio" data-ir="rapido">Treino rápido · 10 min em casa</button>
       <button class="btn sec" data-ir="registrar" id="btnRegistrar">Registrar outro treino</button>
     </div>
     <button class="btn sec oculto" id="verDomingo">🏁 Ver o fechamento da semana</button>
@@ -407,24 +510,24 @@ a{color:var(--xp)}
   <section class="tela" id="t-perfil">
     <h2>Seu perfil</h2>
     <div class="topicos" id="topicos">
-      <div id="blocoObjetivo"><details class="topico" data-t="objetivo"><summary><span class="ti">🎯 Meu objetivo</span><span class="rs" id="rs-objetivo"></span></summary><div class="ct">
+      <div id="blocoObjetivo"><details class="topico" data-t="objetivo"><summary><span class="ti"><span class="ico" style="background:color-mix(in srgb,#6c5ce7 14%,transparent);color:#6c5ce7"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg></span>Meu objetivo</span><span class="rs" id="rs-objetivo"></span></summary><div class="ct">
       <div class="seg" id="objPerf" style="grid-template-columns:minmax(0,1fr)"><button type="button" data-obj="perder">Perder peso / gordura</button><button type="button" data-obj="massa">Ganhar massa e perder gordura</button><button type="button" data-obj="saude">Manter o peso e ter saúde e disposição</button></div>
       <div class="carta"><h3>Dicas para o seu objetivo</h3><ul id="dicas" style="margin:6px 0 0;padding-left:20px"></ul><p class="mini" style="margin-top:8px">Dicas gerais. Para um plano de alimentação ou treino sob medida, procure nutricionista ou educador físico.</p></div>
     </div></details></div>
       <div id="blocoMedidas">
-      <details class="topico" data-t="peso"><summary><span class="ti">⚖️ Peso</span><span class="rs" id="rs-peso"></span></summary><div class="ct">
+      <details class="topico" data-t="peso"><summary><span class="ti"><span class="ico" style="background:color-mix(in srgb,#22b573 14%,transparent);color:#22b573"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20h14l-2-12H7z"/><circle cx="12" cy="6" r="2"/><path d="M12 13l2-2"/></svg></span>Peso</span><span class="rs" id="rs-peso"></span></summary><div class="ct">
       <p class="sub">Uma pesagem por semana, de manhã. O gráfico mostra a tendência (média de 4 semanas), não o número do dia. Só você vê.</p>
       <div class="fig"><svg id="graf"></svg></div>
       <div class="linha"><span>Pesagem desta semana (kg)</span><input type="text" id="peso" placeholder="78,4" inputmode="decimal"></div>
       <button class="btn sec" id="pesar">Registrar pesagem (+20 XP)</button>
 </div></details>
-      <details class="topico" data-t="calca"><summary><span class="ti">👖 Numeração da calça</span><span class="rs" id="rs-calca"></span></summary><div class="ct">
+      <details class="topico" data-t="calca"><summary><span class="ti"><span class="ico" style="background:color-mix(in srgb,#2b59ff 14%,transparent);color:#2b59ff"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l1 18h-5l-2-11-2 11H5z"/></svg></span>Numeração da calça</span><span class="rs" id="rs-calca"></span></summary><div class="ct">
       <p class="sub">Uma vez por mês, com a mesma calça de referência. Muitas vezes a calça mostra o progresso antes da balança. Só você vê.</p>
       <div class="calcas" id="calcas"></div>
       <div class="linha"><span>Numeração deste mês</span><select id="calca"></select></div>
       <button class="btn sec" id="regCalca">Registrar numeração (+20 XP)</button>
 </div></details>
-      <details class="topico" data-t="bio"><summary><span class="ti">📊 Bioimpedância</span><span class="rs" id="rs-bio"></span></summary><div class="ct">
+      <details class="topico" data-t="bio"><summary><span class="ti"><span class="ico" style="background:color-mix(in srgb,#ff5a36 14%,transparent);color:#ff5a36"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V10M10 19V5M16 19v-7M22 19H2"/></svg></span>Bioimpedância</span><span class="rs" id="rs-bio"></span></summary><div class="ct">
       <p class="sub">Uma vez por mês, sempre nas mesmas condições: mesmo horário, sem treinar antes e sem álcool na véspera. A hidratação muda muito o resultado. Só você vê.</p>
       <div class="carta" id="bioResumo"></div>
       <div class="fig oculto" id="bioFigBox" style="height:190px;margin-top:10px"><svg id="bioGraf"></svg></div>
@@ -447,20 +550,20 @@ a{color:var(--xp)}
         <button class="btn link" id="bioCancelar">Cancelar</button>
       </div>
 </div></details>
-      <details class="topico" data-t="kcal"><summary><span class="ti">🔥 Calorias da semana</span><span class="rs" id="rs-kcal"></span></summary><div class="ct">
+      <details class="topico" data-t="kcal"><summary><span class="ti"><span class="ico" style="background:color-mix(in srgb,#ffb020 14%,transparent);color:#ffb020"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 3 3 5 1-2 1-6 1-9z"/></svg></span>Calorias da semana</span><span class="rs" id="rs-kcal"></span></summary><div class="ct">
         <p class="sub" id="kcalSemana"></p></div></details>
       </div>
-      <details class="topico" data-t="lembrete"><summary><span class="ti">🔔 Lembrete do chefão</span><span class="rs" id="rs-lembrete"></span></summary><div class="ct">
+      <details class="topico" data-t="lembrete"><summary><span class="ti"><span class="ico" style="background:color-mix(in srgb,#c026d3 14%,transparent);color:#c026d3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span>Lembrete do chefão</span><span class="rs" id="rs-lembrete"></span></summary><div class="ct">
       <p class="sub">Quem manda o lembrete é o chefão, provocando. Ele só caçoa de si mesmo e da preguiça, nunca de corpo ou peso.</p>
     <div class="switch"><span>Receber o lembrete do chefão</span><input type="checkbox" id="pushOn"></div>
     <div class="linha"><span>Horário do lembrete</span><input type="time" id="pushHora" value="18:30" step="1800"></div>
     <p class="mini" id="pushInfo"></p>
 </div></details>
-      <details class="topico" data-t="cena"><summary><span class="ti">💥 Cena da pancada</span><span class="rs" id="rs-cena"></span></summary><div class="ct">
+      <details class="topico" data-t="cena"><summary><span class="ti"><span class="ico" style="background:color-mix(in srgb,#e11d48 14%,transparent);color:#e11d48"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12V7a2 2 0 0 1 4 0v4M11 11V5a2 2 0 0 1 4 0v6M15 11V7a2 2 0 0 1 4 0v6a7 7 0 0 1-7 7h-1a7 7 0 0 1-6-4l-2-4a2 2 0 0 1 3-2l1 2"/></svg></span>Cena da pancada</span><span class="rs" id="rs-cena"></span></summary><div class="ct">
       <p class="sub">Automática: cena completa no treino puxado, em golpe forte ou no 1º treino do dia; nos outros, uma pancada rápida.</p>
     <div class="seg" id="cena"><button data-c="auto">Automática</button><button data-c="completa">Sempre completa</button><button data-c="curta">Sempre curta</button></div>
 </div></details>
-      <details class="topico" data-t="conta"><summary><span class="ti">👤 Conta e privacidade</span><span class="rs">editar, sair, apagar</span></summary><div class="ct">
+      <details class="topico" data-t="conta"><summary><span class="ti"><span class="ico" style="background:color-mix(in srgb,#6b7180 14%,transparent);color:#6b7180"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg></span>Conta e privacidade</span><span class="rs">editar, sair, apagar</span></summary><div class="ct">
       <button class="btn sec oculto" id="instalar">Instalar o app neste celular</button>
     <button class="btn sec" data-ir="cadastro">Editar perfil e foto</button>
     <button class="btn sec" id="sair">Sair</button>
@@ -472,11 +575,11 @@ a{color:var(--xp)}
 </div>
 
 <nav id="nav" class="off">
-  <button data-ir="inicio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-8 9 8v10H3z"/></svg>Início</button>
-  <button data-ir="mural"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h7"/></svg>Mural</button>
-  <button data-ir="registrar" class="mais" id="navMais" aria-label="Registrar treino"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M12 5v14M5 12h14"/></svg></button>
-  <button data-ir="grupo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c1-4 4-6 7-6s6 2 7 6M16 14c3 0 5 2 6 5"/></svg>Grupo</button>
-  <button data-ir="perfil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg>Perfil</button>
+  <button data-ir="inicio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Início</button>
+  <button data-ir="mural"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>Mural</button>
+  <button data-ir="registrar" class="mais" id="navMais" aria-label="Registrar treino"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button data-ir="grupo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9.5" r="2.5"/><path d="M2.5 20c.8-3.8 3.4-6 6.5-6s5.7 2.2 6.5 6M16 14.5c2.6 0 4.6 1.8 5.5 5"/></svg>Grupo</button>
+  <button data-ir="perfil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg>Perfil</button>
 </nav>
 
 <div class="ringue" id="ringue" aria-hidden="true">
@@ -520,6 +623,12 @@ a{color:var(--xp)}
   <p class="grande" id="domMsg"></p>
   <button class="btn" id="domOuvir">🔊 Ouvir a mensagem</button>
   <button class="btn sec" id="domFechar">Bora pra próxima semana!</button>
+</div></div>
+<div class="cena" id="cenaNivel" aria-hidden="true"><div class="cx nivelup">
+  <p class="mini" style="color:#ccc">Você subiu de nível!</p>
+  <div class="num" id="nivelNum"></div>
+  <p class="grande" id="nivelTxt"></p>
+  <button class="btn" id="nivelFechar">Continuar</button>
 </div></div>
 <div class="confete" id="confete"></div>
 <div class="toast" id="toast" role="status"></div>
