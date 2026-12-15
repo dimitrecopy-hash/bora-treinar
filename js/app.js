@@ -1061,3 +1061,19 @@ document.addEventListener('click', async e => {
 let diaAtual = hoje();
 setInterval(() => { if (hoje() !== diaAtual) { diaAtual = hoje(); if (S.grupo) ligarGrupo(S.grupo.id); } }, 60000);
 if (location.hostname === 'localhost') window.__recarregarFotos = () => { F.lista = null; return carregarFotos(); };
+
+// ---------- tema (guardado só neste celular) ----------
+function aplicarTema(t) {
+  const r = document.documentElement;
+  if (t === 'light' || t === 'dark') r.dataset.theme = t; else delete r.dataset.theme;
+  const escuro = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.querySelectorAll('meta[name=theme-color]').forEach(m => { m.removeAttribute('media'); m.content = escuro ? '#111318' : '#ffffff'; });
+  document.querySelectorAll('#tema button').forEach(b => b.classList.toggle('on', b.dataset.tema === (t || 'auto')));
+}
+function temaSalvo() { try { return localStorage.getItem('tema') || 'auto'; } catch (e) { return 'auto'; } }
+document.querySelectorAll('#tema button').forEach(b => b.onclick = () => {
+  try { localStorage.setItem('tema', b.dataset.tema); } catch (e) { }
+  aplicarTema(b.dataset.tema); desenhar();
+});
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (temaSalvo() === 'auto') { aplicarTema('auto'); desenhar(); } });
+aplicarTema(temaSalvo());

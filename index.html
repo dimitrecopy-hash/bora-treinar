@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+<script>try{var t=localStorage.getItem('tema');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -598,6 +599,9 @@ input:focus{border-color:var(--xp);outline:none}
     <div class="seg" id="cena"><button data-c="auto">Automática</button><button data-c="completa">Sempre completa</button><button data-c="curta">Sempre curta</button></div>
 </div></details>
       <details class="topico" data-t="conta"><summary><span class="ti"><span class="ico" style="background:color-mix(in srgb,#6b7180 14%,transparent);color:#6b7180"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg></span>Conta e privacidade</span><span class="rs">editar, sair, apagar</span></summary><div class="ct">
+      <p class="sub" style="margin-bottom:6px">Tema do app neste celular</p>
+      <div class="seg" id="tema"><button data-tema="auto">Automático</button><button data-tema="light">Claro</button><button data-tema="dark">Escuro</button></div>
+      <p class="mini" style="margin:6px 0 4px">Automático segue o modo claro ou escuro do celular.</p>
       <button class="btn sec oculto" id="instalar">Instalar o app neste celular</button>
     <button class="btn sec" data-ir="cadastro">Editar perfil e foto</button>
     <button class="btn sec" id="sair">Sair</button>
