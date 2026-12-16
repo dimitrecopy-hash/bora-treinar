@@ -63,7 +63,8 @@ export function vidaExtra(c, vida, treinosSemana, semana, diaHoje) {
 }
 
 // Dano de cada treino respeitando o teto diário de cada pessoa (na ordem em que foram feitos).
-export function danoDos(treinos) {
+// c = chefão da semana (a Tia Fofoca deixa o combo mais forte).
+export function danoDos(treinos, c) {
   const usado = {}, porPessoa = {}, porTreino = new Map(); let total = 0;
   // COMBO: dia em que 2 ou mais pessoas treinaram → todo o dano daquele dia vale +20%.
   const quem = {}; treinos.forEach(t => { (quem[t.dia] ||= new Set()).add(t.uid); });
@@ -71,7 +72,7 @@ export function danoDos(treinos) {
   const ms = t => t.criadoEm?.toMillis ? t.criadoEm.toMillis() : (t.criadoEm?._seconds ? t.criadoEm._seconds * 1000 : Infinity);
   [...treinos].sort((a, b) => ms(a) - ms(b)).forEach(t => {
     const k = t.uid + '|' + t.dia, livre = Math.max(0, DANO_DIA - (usado[k] || 0)), base = Math.min(t.xp || 0, livre);
-    const d = combo(t.dia) ? Math.round(base * 1.2) : base;
+    const d = combo(t.dia) ? Math.round(base * (c?.id === 'fofoca' ? 1.4 : 1.2)) : base;
     usado[k] = (usado[k] || 0) + base; porPessoa[t.uid] = (porPessoa[t.uid] || 0) + d; porTreino.set(t, d); total += d;
   });
   return { total, porPessoa, porTreino, combo, restanteHoje: (uid, dia) => Math.max(0, DANO_DIA - (usado[uid + '|' + dia] || 0)) };
@@ -79,13 +80,30 @@ export function danoDos(treinos) {
 
 // ---------- XP e calorias de um treino ----------
 // ctx: { c (chefão), hora, ultimoTreino (dia ou null), diaHoje, ativsSemanaPassada (Set) }
-export function calcXp(ativ, min, int, ctx) {
+// ctx: { c (chefão), hora, dow (1=seg … 7=dom), ultimoTreino, diaHoje, ativsSemanaPassada (Set),
+//        rapido, humorBaixo, primeiroDoDia, derrotado }
+const EM_CASA = ['funcional', 'danca', 'alonga'];
+const LEVANTA = ['caminhada', 'bike', 'alonga'];
+export function calcXp(ativ, min, int, ctx = {}) {
   const base = Math.round(min * INT[int].xp);
-  let mult = 1; const bonus = [];
-  if (ctx?.rapido) { mult *= 2; bonus.push('Treino rápido completo: vale em DOBRO'); }
-  if (ctx?.c?.id === 'brigadeirao' && ctx.hora >= 15 && ctx.hora < 18) { mult *= 1.2; bonus.push('Hora do lanche: +20%'); }
-  if (ctx?.c?.id === 'ex' && (!ctx.ultimoTreino || diasEntre(ctx.ultimoTreino, ctx.diaHoje) >= 3)) { mult *= 2; bonus.push('Voltou pro ringue: dano em DOBRO'); }
-  if (ctx?.c?.id === 'jasei' && ctx.ativsSemanaPassada && !ctx.ativsSemanaPassada.has(ativ)) { mult *= 2; bonus.push('Atividade nova: dano em DOBRO'); }
+  let mult = 1; const bonus = [], id = ctx.c?.id;
+  const soma = (k, txt) => { mult *= k; bonus.push(txt); };
+  if (ctx.rapido) soma(2, 'Treino rápido completo: vale em DOBRO');
+  if (id === 'preguica' && ctx.ultimoTreino && diasEntre(ctx.ultimoTreino, ctx.diaHoje) === 1) soma(1.2, 'Dias seguidos: +20%');
+  if (id === 'brigadeirao' && ctx.hora >= 15 && ctx.hora < 18) soma(1.2, 'Hora do lanche: +20%');
+  if (id === 'ex' && (!ctx.ultimoTreino || diasEntre(ctx.ultimoTreino, ctx.diaHoje) >= 3)) soma(2, 'Voltou pro ringue: dano em DOBRO');
+  if (id === 'jasei' && ctx.ativsSemanaPassada && !ctx.ativsSemanaPassada.has(ativ)) soma(2, 'Atividade nova: dano em DOBRO');
+  if (id === 'soneca' && ctx.hora < 9) soma(1.3, 'Treino cedinho: +30%');
+  if (id === 'toro' && (EM_CASA.includes(ativ) || ctx.rapido)) soma(1.25, 'Treino em casa: +25%');
+  if (id === 'maratonao' && min >= 40) soma(1.25, 'Treino longo: +25%');
+  if (id === 'segunda' && (ctx.dow === 1 || ctx.dow === 2)) soma(1.3, 'Começo de semana: +30%');
+  if (id === 'cadeirao' && LEVANTA.includes(ativ)) soma(1.3, 'Saiu da cadeira: +30%');
+  if (id === 'procrastinildo' && ctx.primeiroDoDia) soma(1.3, 'Primeiro treino do grupo hoje: +30%');
+  if (id === 'domingao' && (ctx.dow === 6 || ctx.dow === 7)) soma(1.4, 'Treino no fim de semana: +40%');
+  if (id === 'edredom' && int === 'leve') soma(1.25, 'Treino leve vale como médio');
+  if (id === 'resmungao' && ctx.humorBaixo) soma(2, 'Treinou mesmo sem vontade: dano em DOBRO');
+  // Bônus de vitória: chefão já derrotado, os treinos seguintes valem +50% de XP para o nível.
+  if (ctx.derrotado) soma(1.5, 'Bônus de vitória: +50% de XP');
   return { xp: Math.min(XP_MAX, Math.round(base * mult)), bonus };
 }
 export function kcalDe(ativ, min, int, peso, idade) {
@@ -94,6 +112,12 @@ export function kcalDe(ativ, min, int, peso, idade) {
   return Math.round(met * (peso || 70) * (min / 60) * (1 - Math.max(0, (idade || 30) - 30) * 0.003));
 }
 export const nivelDe = xpTotal => Math.floor(Math.sqrt((xpTotal || 0) / 120)) + 1;
+// Títulos por faixa de nível: dão sentido ao número.
+export const TITULOS = [[1, 'Iniciante'], [3, 'Em ritmo'], [6, 'Constante'], [10, 'Imparável'], [15, 'Lenda da família']];
+export const tituloDe = nivel => [...TITULOS].reverse().find(([n]) => nivel >= n)[1];
+export const proximoTitulo = nivel => TITULOS.find(([n]) => n > nivel) || null;
+// Humores que contam como "sem vontade" para o Resmungão.
+export const HUMOR_BAIXO = ['🍌', '😴', '🌧️', '🤕'];
 
 // ---------- Humor do chefão e provocações ----------
 export const fase = frac => frac < .25 ? 'forte' : frac < .75 ? 'meio' : 'fraco';

@@ -369,6 +369,40 @@ input:focus{border-color:var(--xp);outline:none}
 .mesFoto .mini3{display:flex;gap:4px}
 .mesFoto .mini3 img{width:34px;height:45px;object-fit:cover;border-radius:6px}
 .mesFoto b{flex:1;font:800 15px Nunito}
+
+/* ---------- ajustes de dez/15: botões, chefão, ficha e bestiário ---------- */
+nav button.mais{gap:3px;font:900 11px Nunito;color:var(--acc)}
+.cartaRapido{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:12px 14px;border:2px solid var(--line);border-radius:var(--raio);background:var(--card);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+.cartaRapido .ic{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+.cartaRapido .ic svg{width:22px;height:22px}
+.cartaRapido .tx{flex:1;display:grid;gap:2px}.cartaRapido b{font:900 16px Nunito}.cartaRapido small{color:var(--muted);font-size:13px}
+.cartaRapido .seta{font:900 22px Nunito;color:var(--muted)}
+.cartaRapido.noite{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 8%,var(--card));box-shadow:0 4px 0 color-mix(in srgb,var(--ok) 45%,transparent)}
+.cartaRapido.noite .ic{background:var(--ok);color:#fff}
+.boss{cursor:pointer}
+.boss .fichaBtn{position:absolute;top:14px;right:14px;font:800 12px Nunito;background:rgba(255,255,255,.12);padding:4px 10px;border-radius:99px;color:#fff}
+.boss .arm{display:block;color:#cdd6e2;font-weight:800}
+.boss .fala{margin:8px 0 0;font:800 15px Nunito;color:#ffd23f}
+.fatiasTit{margin:12px 0 0;font:800 12px Nunito;opacity:.7;text-transform:uppercase;letter-spacing:.04em}
+.fatiasTit+.fatias{margin-top:6px}
+.hud .st{cursor:pointer;background:none;border:0;padding:4px 2px}
+.hud .st.niv{background:color-mix(in srgb,var(--xp) 12%,transparent);border-radius:99px;padding:4px 10px;font-size:14px}
+.bestiario{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.besta{position:relative;background:#1f1c3a;color:#fff;border:0;border-radius:16px;padding:6px 4px 8px;text-align:center;cursor:pointer;font:inherit}
+.besta svg{width:100%;height:56px;display:block}
+.besta b{display:block;font:800 12px Nunito;line-height:1.15;min-height:28px;display:flex;align-items:center;justify-content:center}
+.besta .trof{position:absolute;top:4px;right:6px;font:900 11px Nunito;background:#ffd23f;color:#1c1f26;border-radius:99px;padding:1px 6px}
+.besta.oculto2 svg{filter:brightness(0);opacity:.35}
+.besta.oculto2 b{opacity:.5}
+.besta.atual{outline:3px solid #ffd23f;outline-offset:-3px}
+.ficha .m{width:100%;height:170px;display:block}
+.ficha h3{margin:4px 0 0;font:900 24px Nunito}
+.ficha .tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.ficha .tags span{font:800 12px Nunito;background:var(--zone);border-radius:99px;padding:4px 10px}
+.ficha .bloco{background:var(--zone);border-radius:14px;padding:10px 12px;margin-top:8px;font-size:15px;line-height:1.4}
+.ficha .bloco b{display:block;font:900 13px Nunito;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:2px}
+.ficha .palco2{background:radial-gradient(120% 90% at 50% 0%,#3d3480 0%,#25224a 55%,#1c1a36 100%);border-radius:18px;padding:8px}
+.nivelup .titulo{font:900 18px Nunito;color:var(--xp);margin-top:4px}
 </style>
 </head>
 <body>
@@ -440,12 +474,16 @@ input:focus{border-color:var(--xp);outline:none}
   <section class="tela" id="t-inicio">
     <div id="blocoHumor"><h2>Como você está hoje?</h2><div class="humor" id="humor"></div></div>
     <h2>Chefão da semana</h2>
-    <div class="boss">
+    <div class="boss" id="bossCard" role="button" tabindex="0" aria-label="Ver a ficha do chefão">
+      <span class="fichaBtn">ficha ›</span>
       <p class="nome" id="bossNome"></p>
+      <small id="bossArm" class="arm oculto"></small>
       <small>Derrotem até domingo para abrir o baú do grupo</small><br><small class="aquece" id="bossPoder"></small>
       <div id="bossMini"></div><div class="minipow" id="minipow">POW!</div>
       <div class="vida"><i id="vida"></i></div>
       <div class="vidat"><span id="vidaTxt"></span><span id="faltam"></span></div>
+      <p class="fala oculto" id="bossFala"></p>
+      <p class="fatiasTit">Quem bateu nesta semana</p>
       <div class="fatias" id="fatias"></div>
       <div class="leg" id="leg"></div>
     </div>
@@ -456,8 +494,7 @@ input:focus{border-color:var(--xp);outline:none}
     <div id="banners"></div>
     <div class="dono oculto" id="avisoDono">Você é o dono do grupo e não joga: aqui você acompanha tudo, sem registrar treinos.</div>
     <div id="botoesTreino">
-      <button class="btn raio" data-ir="rapido">Treino rápido · 10 min em casa</button>
-      <button class="btn sec" data-ir="registrar" id="btnRegistrar">Registrar outro treino</button>
+      <button class="cartaRapido" data-ir="rapido" id="cartaRapido"><span class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span><span class="tx"><b id="rapTit">Sem tempo hoje?</b><small>Treino guiado de 10 min em casa, vale em dobro</small></span><span class="seta">›</span></button>
     </div>
     <button class="btn sec oculto" id="verDomingo">🏁 Ver o fechamento da semana</button>
   </section>
@@ -523,9 +560,9 @@ input:focus{border-color:var(--xp);outline:none}
     <div id="membros"></div>
     <h2>Destaques da semana</h2>
     <div class="dest" id="dest"></div>
-    <h2>Estante de troféus</h2>
-    <p class="sub">Cada chefão derrotado vira um troféu do grupo.</p>
-    <div class="estante" id="estante"></div>
+    <h2>Monstros e troféus</h2>
+    <p class="sub" id="bestSub">Toque num monstro para ver a ficha. Os que vocês ainda não enfrentaram aparecem escondidos.</p>
+    <div class="bestiario" id="estante"></div>
     <h2>Convidar</h2>
     <p class="sub">Quem tiver este código entra no grupo pelo app. Mande junto o link: <span id="linkApp"></span></p>
     <div class="codigo" id="codigo"></div>
@@ -615,7 +652,7 @@ input:focus{border-color:var(--xp);outline:none}
 <nav id="nav" class="off">
   <button data-ir="inicio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Início</button>
   <button data-ir="mural"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>Mural</button>
-  <button data-ir="registrar" class="mais" id="navMais" aria-label="Registrar treino"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button data-ir="registrar" class="mais" id="navMais" aria-label="Registrar treino"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Registrar</button>
   <button data-ir="grupo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9.5" r="2.5"/><path d="M2.5 20c.8-3.8 3.4-6 6.5-6s5.7 2.2 6.5 6M16 14.5c2.6 0 4.6 1.8 5.5 5"/></svg>Grupo</button>
   <button data-ir="perfil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg>Perfil</button>
 </nav>
@@ -665,8 +702,28 @@ input:focus{border-color:var(--xp);outline:none}
 <div class="cena" id="cenaNivel" aria-hidden="true"><div class="cx nivelup">
   <p class="mini" style="color:#ccc">Você subiu de nível!</p>
   <div class="num" id="nivelNum"></div>
+  <p class="titulo" id="nivelTitulo"></p>
   <p class="grande" id="nivelTxt"></p>
   <button class="btn" id="nivelFechar">Continuar</button>
+</div></div>
+<div class="cena" id="cenaFicha" aria-hidden="true"><div class="cx ficha" style="text-align:left">
+  <div class="carta" style="background:var(--bg);color:var(--ink)">
+    <div class="palco2" id="fichaMonstro"></div>
+    <h3 id="fichaNome"></h3>
+    <div class="tags" id="fichaTags"></div>
+    <div class="bloco"><b>Quem é</b><span id="fichaHist"></span></div>
+    <div class="bloco"><b>Poder (como bater mais forte)</b><span id="fichaPoder"></span></div>
+    <div class="bloco"><b>Ele costuma dizer</b><span id="fichaFrase"></span></div>
+    <div class="bloco"><b>Contra o grupo</b><span id="fichaHist2"></span></div>
+    <button class="btn" id="fichaFechar" style="margin-top:12px">Fechar</button>
+  </div>
+</div></div>
+<div class="cena" id="cenaInfo" aria-hidden="true"><div class="cx" style="text-align:left">
+  <div class="carta" style="background:var(--bg);color:var(--ink)">
+    <h3 id="infoTit" style="font:900 22px Nunito;margin:0 0 6px"></h3>
+    <p id="infoTxt" style="font-size:16px;line-height:1.5;margin:0;color:var(--ink)"></p>
+    <button class="btn" id="infoFechar" style="margin-top:14px">Entendi</button>
+  </div>
 </div></div>
 <div class="confete" id="confete"></div>
 <div class="toast" id="toast" role="status"></div>

@@ -13,11 +13,11 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 import { CAMPOS, textoDoPdf, extrairCampos, analise } from './bio.js';
-import { monstro, CHEFOES } from './chefoes.js';
+import { monstro, CHEFOES, armaduraDe } from './chefoes.js';
 import { EXERCICIOS, ROTINAS, TRABALHO, DESCANSO, rotinaDoDia, mensagemDomingo, OBJETIVOS } from './conteudo.js';
 import {
   ATIVS, INT, HUMOR, CORES, danoDos, diasEntre, partes, hoje, somaDias, semanaDe, faltamDias, chefaoDa, vidaDo, vidaExtra,
-  calcXp, kcalDe, nivelDe, provocacao
+  calcXp, kcalDe, nivelDe, provocacao, tituloDe, proximoTitulo, HUMOR_BAIXO
 } from './jogo.js';
 
 // Chave pública das notificações (a privada fica só no GitHub, como segredo).
@@ -78,7 +78,7 @@ function estadoSemana() {
   const vidaBase = vidaDo(jogadores, n);
   const extra = vidaExtra(c, vidaBase, treinosSemana, semana, dia);
   const vida = vidaBase + extra;
-  const dd = danoDos(treinosSemana), dano = dd.total, porPessoa = dd.porPessoa;
+  const dd = danoDos(treinosSemana, c), dano = dd.total, porPessoa = dd.porPessoa;
   return { dia, semana, n, c, temporada, treinosSemana, vida, extra, dano, frac: Math.min(1, dano / vida), porPessoa, dd };
 }
 // Curativos: um por treino da semana (até 6). Na segunda o chefão está inteiro.
@@ -108,8 +108,8 @@ function desenhar() {
   // Topo estilo jogo: sequência do grupo (chama), nível (gema) e foto.
   if (S.perfil && S.grupo) {
     const cr = corrente().n;
-    $('eu').innerHTML = `<span class="st fogo" title="Dias de corrente do grupo"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 4 7 6.5 7 12.5A7 7 0 0 1 5 14.5c0-3.5 2.5-5 2.5-8 2.5 1.2 3.6 3.6 3.6 5.8C12.3 10 12.6 6 12 2z"/></svg>${cr}</span>` +
-      (eu ? `<span class="st niv" title="Seu nível"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l8 6-3 12H7L4 8z"/></svg>${nivelDe(eu.xpTotal)}</span>` : '') +
+    $('eu').innerHTML = `<button class="st fogo" data-info="fogo" aria-label="Corrente do grupo: ${cr} dias"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 4 7 6.5 7 12.5A7 7 0 0 1 5 14.5c0-3.5 2.5-5 2.5-8 2.5 1.2 3.6 3.6 3.6 5.8C12.3 10 12.6 6 12 2z"/></svg>${cr}</button>` +
+      (eu ? `<button class="st niv" data-info="nivel" aria-label="Seu nível">Nv ${nivelDe(eu.xpTotal)}</button>` : '') +
       avatar(eu || { ...S.perfil, cor: corDe(S.user.uid) }, 'p');
   } else $('eu').innerHTML = '';
   $('navMais').style.visibility = souJogador() ? '' : 'hidden';
@@ -133,13 +133,20 @@ function desenharInicio() {
   checarBau(st); checarDomingo();
   $('avisoDono').classList.toggle('oculto', !!eu);
   if (eu) $('humor').innerHTML = HUMOR.map(h => `<button data-h="${h[0]}" class="${eu.humorDia === st.dia && eu.humor === h[0] ? 'on' : ''}"><span>${h[0]}</span>${h[1]}</button>`).join('');
-  $('bossNome').textContent = st.c.nome + (st.temporada > 1 ? ` · temporada ${st.temporada}` : '');
-  $('bossPoder').textContent = st.n < 2 ? 'Semana de aquecimento: chefão 40% mais fraco' + (st.c.id !== 'preguica' ? ' · ' + st.c.poder : '') : st.c.poder;
+  $('bossNome').textContent = st.c.nome;
+  $('bossArm').classList.toggle('oculto', st.temporada < 2);
+  $('bossArm').textContent = `🛡️ Temporada ${st.temporada}: voltou ${armaduraDe(st.temporada)} (+${(st.temporada - 1) * 10}% de vida)`;
+  $('bossPoder').textContent = (st.n < 2 ? 'Semana de aquecimento: chefão 40% mais fraco · ' : '') + st.c.poder;
   if (st.extra) $('bossPoder').textContent += ` · as desculpas devolveram ${st.extra} de vida`;
-  $('bossMini').innerHTML = monstro(st.frac, false, curativosDe(st), st.c);
+  $('bossMini').innerHTML = monstro(st.frac, false, curativosDe(st), st.c, st.temporada);
   $('vida').style.width = (resta / st.vida * 100) + '%';
-  $('vidaTxt').textContent = resta ? `Vida: ${resta} de ${st.vida}` : 'DERROTADO! “' + st.c.derrota.replace(/\{o\}/g, S.perfil?.gen || 'a') + '”';
+  $('vidaTxt').textContent = resta ? `Vida: ${resta} de ${st.vida}` : (st.c.gen === 'a' ? 'DERROTADA! 🏆' : 'DERROTADO! 🏆');
+  $('bossFala').classList.toggle('oculto', !!resta);
+  $('bossFala').textContent = resta ? '' : `“${st.c.derrota.replace(/\{o\}/g, S.perfil?.gen || 'a')}” · Bônus de vitória: treinos até domingo valem +50% de XP.`;
   const f = faltamDias(st.dia); $('faltam').textContent = f === 0 ? 'último dia!' : f === 1 ? 'falta 1 dia' : `faltam ${f} dias`;
+  const noite = partes().hora >= 19 && !treinouHoje;
+  $('cartaRapido').classList.toggle('noite', noite);
+  $('rapTit').textContent = noite ? 'Ainda dá tempo hoje!' : 'Sem tempo hoje?';
   const lista = Object.entries(S.membros);
   $('fatias').innerHTML = lista.map(([uid, m]) => `<i style="width:${Math.min(100, (st.porPessoa[uid] || 0) / st.vida * 100)}%;background:${m.cor}"></i>`).join('');
   $('leg').innerHTML = lista.map(([uid, m]) => `<span style="--c:${m.cor}">${esc(m.nome)} ${m.humorDia === st.dia ? esc(m.humor || '') : ''} ${Math.min(100, Math.round((st.porPessoa[uid] || 0) / st.vida * 100))}%</span>`).join('') || '<span>Ninguém no grupo ainda. Convide pelo código na aba Grupo.</span>';
@@ -154,7 +161,11 @@ function ctxXp() {
   const st = estadoSemana(), eu = S.membros[S.user.uid] || {};
   const passada = somaDias(st.semana, -7);
   const ativsPassada = new Set(S.treinos.filter(t => t.uid === S.user.uid && t.semana === passada).map(t => t.ativ));
-  return { c: st.c, hora: partes().hora, ultimoTreino: eu.ultimoTreino || null, diaHoje: st.dia, ativsSemanaPassada: ativsPassada };
+  const p = partes();
+  return {
+    c: st.c, hora: p.hora, dow: p.dow, ultimoTreino: eu.ultimoTreino || null, diaHoje: st.dia, ativsSemanaPassada: ativsPassada,
+    humorBaixo: eu.humorDia === st.dia && HUMOR_BAIXO.includes(eu.humor), primeiroDoDia: !S.treinos.some(t => t.dia === st.dia), derrotado: st.dano >= st.vida
+  };
 }
 function desenharRegistrar() {
   const s = S.sel;
@@ -205,6 +216,8 @@ function destaques(st) {
   const animou = {}; st.treinosSemana.forEach(t => Object.keys(t.reacoes || {}).forEach(u => { animou[u] = (animou[u] || 0) + 1; }));
   const an = Object.entries(animou).filter(([u]) => S.membros[u]).sort((a, b) => b[1] - a[1])[0];
   if (an) r.push(['Quem mais animou', `${S.membros[an[0]].nome} · ${an[1]} reações`]);
+  const volta = [...st.treinosSemana].filter(t => t.voltou && S.membros[t.uid]).pop();
+  if (volta) r.push(['Voltou com tudo', `${S.membros[volta.uid].nome} · voltou a treinar depois de uns dias parad${S.membros[volta.uid].gen || 'a'}`]);
   return r;
 }
 function desenharGrupo() {
@@ -216,7 +229,7 @@ function desenharGrupo() {
     const n = st.treinosSemana.filter(t => t.uid === u).length;
     const treinou = S.treinos.some(t => t.uid === u && t.dia === st.dia), jaCutuquei = S.perfil?.cutucadas?.[u] === st.dia;
     const botao = u !== S.user.uid && souJogador() && !treinou ? `<button class="cutucar" data-cutucar="${esc(u)}" ${jaCutuquei ? 'disabled' : ''}>${jaCutuquei ? 'Cutucado ✔' : '👉 Cutucar'}</button>` : treinou ? '<span class="selo">treinou hoje ✔</span>' : '';
-    return `<div class="membro">${avatar(m)}<div class="t"><b>${esc(m.nome)}</b><br><small>${n} treino${n === 1 ? '' : 's'} na semana · ${st.porPessoa[u] || 0} de dano · nível ${nivelDe(m.xpTotal)}</small></div>${botao}</div>`;
+    return `<div class="membro">${avatar(m)}<div class="t"><b>${esc(m.nome)}</b><br><small>${n} treino${n === 1 ? '' : 's'} na semana · ${st.porPessoa[u] || 0} de dano · nível ${nivelDe(m.xpTotal)} (${tituloDe(nivelDe(m.xpTotal))})</small></div>${botao}</div>`;
   }).join('') || '<p class="vazio">Ainda ninguém. Mande o código abaixo.</p>';
   const d = destaques(st);
   $('dest').innerHTML = d.length ? d.map(x => `<div><b>${x[0]}</b><span>${esc(x[1])}</span></div>`).join('') : '<p class="vazio">Os destaques aparecem depois dos primeiros treinos da semana.</p>';
@@ -525,7 +538,7 @@ let fecharRingue;
 function pancada(xp, st) {
   const r = $('ringue'), n = curativosDe(st);
   const antes = Math.min(1, st.dano / st.vida), depois = Math.min(1, (st.dano + xp) / st.vida);
-  $('bossBig').innerHTML = monstro(antes, false, n, st.c);
+  $('bossBig').innerHTML = monstro(antes, false, n, st.c, st.temporada);
   $('powXp').textContent = '−' + xp + ' de vida';
   $('pow').classList.remove('on'); $('estrelas').classList.remove('on');
   $('estrelas').innerHTML = Array.from({ length: 8 }, (_, i) => { const a = i / 8 * Math.PI * 2; return `<i style="--x:${Math.cos(a) * 160}px;--y:${Math.sin(a) * 160}px"></i>`; }).join('');
@@ -533,11 +546,11 @@ function pancada(xp, st) {
   r.classList.add('on'); r.setAttribute('aria-hidden', 'false');
   setTimeout(() => {
     somPorrada();
-    $('bossBig').innerHTML = monstro(depois, true, Math.min(6, n + 1), st.c);
+    $('bossBig').innerHTML = monstro(depois, true, Math.min(6, n + 1), st.c, st.temporada);
     $('bossBig').firstElementChild.classList.add('apanha');
     $('pow').classList.add('on'); $('estrelas').classList.add('on');
   }, 820);
-  setTimeout(() => { $('bossBig').innerHTML = monstro(depois, false, Math.min(6, n + 1), st.c); $('bossBig').firstElementChild.classList.add('fica'); }, 1700);
+  setTimeout(() => { $('bossBig').innerHTML = monstro(depois, false, Math.min(6, n + 1), st.c, st.temporada); $('bossBig').firstElementChild.classList.add('fica'); }, 1700);
   clearTimeout(fecharRingue); fecharRingue = setTimeout(sairRingue, 2600);
 }
 function sairRingue() { $('ringue').classList.remove('on'); $('ringue').setAttribute('aria-hidden', 'true'); desenhar(); }
@@ -549,7 +562,7 @@ function confete() {
 $('ringue').addEventListener('click', () => { clearTimeout(fecharRingue); sairRingue(); });
 function pancadaCurta(xp) {
   const st = estadoSemana();
-  $('bossMini').innerHTML = monstro(st.frac, true, curativosDe(st), st.c);
+  $('bossMini').innerHTML = monstro(st.frac, true, curativosDe(st), st.c, st.temporada);
   $('bossMini').firstElementChild.classList.add('apanha');
   somPorrada();
   const mp = $('minipow'); mp.textContent = 'POW! −' + xp; mp.classList.remove('on'); void mp.offsetWidth; mp.classList.add('on');
@@ -742,15 +755,70 @@ $('fotoTreinoIn').addEventListener('change', e => {
 // TROFÉUS, BAÚ E FECHAMENTO DE DOMINGO
 // =====================================================================
 const guardado = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } } };
-function desenharEstante(st) {
-  const lista = [...(S.grupo.trofeus || [])].sort((a, b) => b.semana.localeCompare(a.semana));
-  if (st.dano >= st.vida && !lista.some(t => t.semana === st.semana)) lista.unshift({ semana: st.semana, id: st.c.id, nome: st.c.nome, vencido: true });
-  $('estante').innerHTML = lista.length ? lista.map(t => {
-    const c = CHEFOES.find(x => x.id === t.id) || CHEFOES[0];
-    const data = t.semana.split('-').reverse().slice(0, 2).join('/');
-    return `<div class="trofeu ${t.vencido ? '' : 'perdeu'}">${monstro(t.vencido ? 1 : 0, false, t.vencido ? 6 : 0, c).replace('class="m"', '')}<b>${esc(t.nome)}</b>${t.vencido ? '🏆 derrotado' : '💨 escapou'} · semana de ${data}</div>`;
-  }).join('') : '<p class="vazio">A estante está vazia. Derrotem o chefão desta semana para ganhar o primeiro troféu!</p>';
+// Monstros e troféus: um cartão por monstro (não cresce sem parar).
+function placarDe(st) {
+  const lista = [...(S.grupo.trofeus || [])];
+  if (st.dano >= st.vida && !lista.some(t => t.semana === st.semana)) lista.push({ semana: st.semana, id: st.c.id, vencido: true });
+  const p = {}; lista.forEach(t => { const x = (p[t.id] ||= { v: 0, e: 0, ult: '' }); t.vencido ? x.v++ : x.e++; if (t.semana > x.ult) x.ult = t.semana; });
+  return p;
 }
+function desenharEstante(st) {
+  const p = placarDe(st), N = CHEFOES.length, idxAtual = st.n % N;
+  const vistos = st.n >= N ? N : st.n + 1;
+  const total = Object.values(p).reduce((s, x) => s + x.v, 0);
+  $('bestSub').textContent = `${total} troféu${total === 1 ? '' : 's'} · ${vistos} de ${N} monstros enfrentados${st.temporada > 1 ? ` · temporada ${st.temporada}` : ''}. Toque para ver a ficha.`;
+  $('estante').innerHTML = CHEFOES.map((c, i) => {
+    const visto = i < vistos, x = p[c.id];
+    return `<button class="besta${visto ? '' : ' oculto2'}${i === idxAtual ? ' atual' : ''}" data-besta="${i}">${x?.v ? `<span class="trof">🏆${x.v}</span>` : ''}${monstro(visto && x?.v ? .9 : .1, false, visto && x?.v ? 2 : 0, c, visto ? st.temporada - (i > idxAtual ? 1 : 0) : 1).replace(/<text[^>]*>[^<]*<\/text>/g, '')}<b>${visto ? esc(c.nome) : '???'}</b></button>`;
+  }).join('');
+  $('estante').querySelectorAll('[data-besta]').forEach(b => b.onclick = () => abrirFicha(+b.dataset.besta));
+}
+function abrirFicha(i) {
+  const st = estadoSemana(), c = CHEFOES[i], N = CHEFOES.length, idxAtual = st.n % N, visto = i < (st.n >= N ? N : st.n + 1);
+  const daqui = (i - idxAtual + N) % N, temp = st.temporada + (i < idxAtual ? 1 : 0);
+  const x = placarDe(st)[c.id] || { v: 0, e: 0 };
+  if (!visto) {
+    $('fichaMonstro').innerHTML = `<div style="filter:brightness(0);opacity:.4">${monstro(.1, false, 0, c).replace(/<text[^>]*>[^<]*<\/text>/g, '')}</div>`;
+    $('fichaNome').textContent = '???';
+    $('fichaTags').innerHTML = `<span>chega em ${daqui} semana${daqui === 1 ? '' : 's'}</span>`;
+    $('fichaHist').textContent = 'Um monstro que o grupo ainda não enfrentou. A ficha abre quando ele aparecer.';
+    $('fichaPoder').textContent = 'Segredo.'; $('fichaFrase').textContent = '…'; $('fichaHist2').textContent = 'Ainda não apareceu.';
+  } else {
+    const frac = i === idxAtual ? st.frac : .1;
+    $('fichaMonstro').innerHTML = monstro(frac, false, i === idxAtual ? curativosDe(st) : 0, c, i === idxAtual ? st.temporada : temp);
+    $('fichaNome').textContent = c.nome;
+    const tags = [];
+    if (i === idxAtual) tags.push('chefão desta semana');
+    if (x.v) tags.push(`🏆 derrotad${c.gen} ${x.v}×`);
+    if (x.e) tags.push(`💨 escapou ${x.e}×`);
+    const tProx = i === idxAtual ? st.temporada : temp;
+    if (tProx > 1) tags.push(`🛡️ ${armaduraDe(tProx)}`);
+    $('fichaTags').innerHTML = tags.map(t => `<span>${esc(t)}</span>`).join('');
+    $('fichaHist').textContent = c.hist;
+    $('fichaPoder').textContent = c.poder.replace(/^Poder: /, '');
+    const [t1, t2] = provocacao(c, 'nao', 0, i, { nome: S.perfil?.nome || '', gen: S.perfil?.gen || 'a', outro: 'Alguém do grupo', vida: '', dias: '' });
+    $('fichaFrase').textContent = `“${t1} ${t2}”`;
+    $('fichaHist2').textContent = i === idxAtual
+      ? (st.dano >= st.vida ? `Já foi derrotad${c.gen} nesta semana.` : `Está com ${Math.max(0, st.vida - st.dano)} de ${st.vida} de vida. Faltam ${faltamDias(st.dia)} dias.`)
+      : `Volta daqui a ${daqui} semana${daqui === 1 ? '' : 's'}${temp > 1 ? `, ${armaduraDe(temp)} e ${(temp - 1) * 10}% mais forte` : ''}.`;
+  }
+  abrirCena('cenaFicha');
+}
+$('fichaFechar').onclick = () => fecharCena('cenaFicha');
+$('bossCard').onclick = () => { if (S.grupo) abrirFicha(estadoSemana().n % CHEFOES.length); };
+// Explicações do topo (chama e nível)
+function mostrarInfo(tit, txt) { $('infoTit').textContent = tit; $('infoTxt').textContent = txt; abrirCena('cenaInfo'); }
+$('infoFechar').onclick = () => fecharCena('cenaInfo');
+$('eu').addEventListener('click', e => {
+  const b = e.target.closest('[data-info]'); if (!b) return;
+  if (b.dataset.info === 'fogo') {
+    const cr = corrente().n, jog = Math.max(1, Object.keys(S.membros).length);
+    mostrarInfo(`🔥 Corrente do grupo: ${cr} dia${cr === 1 ? '' : 's'}`, `São os dias seguidos em que ${jog > 1 ? `pelo menos ${Math.ceil(jog / 2)} pessoa${Math.ceil(jog / 2) > 1 ? 's' : ''} do grupo treinou` : 'você treinou'}. Se passar um dia sem, a corrente volta a zero. É do grupo inteiro, não só sua.`);
+  } else {
+    const eu = S.membros[S.user.uid], xp = eu?.xpTotal || 0, n = nivelDe(xp), prox = 120 * n * n, pt = proximoTitulo(n);
+    mostrarInfo(`Nível ${n} · ${tituloDe(n)}`, `Você sobe de nível com o XP de todos os seus treinos, sem limite por dia. Faltam ${prox - xp} XP para o nível ${n + 1}.${pt ? ` No nível ${pt[0]} você vira "${pt[1]}".` : ' Você já tem o título máximo!'}`);
+  }
+});
 function abrirCena(id) { const c = $(id); c.classList.add('on'); c.setAttribute('aria-hidden', 'false'); }
 function fecharCena(id) { const c = $(id); c.classList.remove('on'); c.setAttribute('aria-hidden', 'true'); }
 function checarBau(st) {
@@ -759,12 +827,12 @@ function checarBau(st) {
   if (guardado.get(k)) return;
   guardado.set(k, '1');
   setTimeout(() => {
-    $('bauTit').textContent = `Vocês derrotaram o ${st.c.nome}!`;
+    $('bauTit').textContent = `Vocês derrotaram ${st.c.com}!`;
     $('bauTxt').textContent = 'Toque no baú do grupo para abrir.';
     $('bau').classList.remove('aberto'); $('bauPremio').classList.add('oculto');
-    $('bauTrofeu').innerHTML = monstro(1, false, 6, st.c);
+    $('bauTrofeu').innerHTML = monstro(1, false, 6, st.c, st.temporada);
     $('bauNome').textContent = `🏆 Troféu: ${st.c.nome}`;
-    $('bauObs').textContent = `Ele já está na estante do grupo. "${st.c.derrota.replace(/\{o\}/g, S.perfil?.gen || 'a')}" Segunda vem o próximo chefão.`;
+    $('bauObs').textContent = `${st.c.gen === 'a' ? 'Ela' : 'Ele'} já está na estante do grupo. "${st.c.derrota.replace(/\{o\}/g, S.perfil?.gen || 'a')}" Até domingo, cada treino ainda vale +50% de XP. Segunda vem o próximo chefão.`;
     abrirCena('cenaBau');
   }, 600);
 }
@@ -776,14 +844,15 @@ function janelaDomingo() { const p = partes(); return (p.dow === 7 && p.hora >= 
 function semanaFechada() { const p = partes(); return p.dow === 1 ? somaDias(semanaDe(p.dia), -7) : semanaDe(p.dia); }
 function abrirDomingo() {
   if (!S.grupo) return;
-  const sem = semanaFechada(), { n, c } = chefaoDa(S.grupo.inicio || hoje(), sem);
-  const doSem = S.treinos.filter(t => t.semana === sem), dd = danoDos(doSem);
+  const sem = semanaFechada(), { n, c, temporada } = chefaoDa(S.grupo.inicio || hoje(), sem);
+  const doSem = S.treinos.filter(t => t.semana === sem), dd = danoDos(doSem, c);
   const jog = Object.keys(S.membros).length, vida = vidaDo(jog, n) + vidaExtra(c, vidaDo(jog, n), doSem, sem, somaDias(sem, 7));
   const venceu = dd.total >= vida, meus = doSem.filter(t => t.uid === S.user.uid).length;
   const top = Object.entries(S.membros).map(([u, m]) => [m.nome, doSem.filter(t => t.uid === u).length]).sort((a, b) => b[1] - a[1])[0];
   const fr = dd.total / vida;
-  $('domTit').textContent = venceu ? `A família derrotou o ${c.nome}! 🏆` : fr >= .7 ? `O ${c.nome} escapou… por pouco!` : `O ${c.nome} escapou desta vez`;
-  $('domMonstro').innerHTML = monstro(venceu ? 1 : Math.min(1, dd.total / vida), false, Math.min(6, doSem.length), c);
+  const Cap = x => x[0].toUpperCase() + x.slice(1);
+  $('domTit').textContent = venceu ? `A família derrotou ${c.com}! 🏆` : fr >= .7 ? `${Cap(c.com)} escapou… por pouco!` : `${Cap(c.com)} escapou desta vez`;
+  $('domMonstro').innerHTML = monstro(venceu ? 1 : Math.min(1, dd.total / vida), false, Math.min(6, doSem.length), c, temporada);
   $('domResumo').textContent = `Nesta semana o grupo fez ${doSem.length} treino${doSem.length === 1 ? '' : 's'} e tirou ${Math.min(dd.total, vida)} de ${vida} de vida.` +
     (souJogador() ? ` Você treinou ${meus} vez${meus === 1 ? '' : 'es'}.` : '') + (top && top[1] ? ` Mais constante: ${top[0]}.` : '');
   $('domMsg').textContent = mensagemDomingo(sem).replace(/\(a\)|\(o\)/g, '');
@@ -998,6 +1067,8 @@ document.querySelectorAll('.topico').forEach(d => d.addEventListener('toggle', (
 const FRASES_NIVEL = ['Cada treino conta. Olha você aí!', 'Constância é o seu superpoder.', 'O chefão está começando a ficar preocupado.', 'Você está virando referência no grupo!', 'Nível de quem não desiste.'];
 function mostrarNivel(n) {
   $('nivelNum').textContent = n;
+  const tt = tituloDe(n), novo = tituloDe(n - 1) !== tt;
+  $('nivelTitulo').textContent = novo ? `Novo título: ${tt}!` : tt;
   $('nivelTxt').textContent = FRASES_NIVEL[(n - 2) % FRASES_NIVEL.length];
   abrirCena('cenaNivel'); confete(); bip(660, .12); setTimeout(() => bip(990, .18), 140);
 }

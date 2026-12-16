@@ -33,11 +33,11 @@ async function grupo(gid) {
   grupos.set(gid, info); return info;
 }
 function estado(g, sem, diaRef) {
-  const { n, c } = chefaoDa(g.inicio || dia, sem);
+  const { n, c, temporada } = chefaoDa(g.inicio || dia, sem);
   const doSem = g.treinos.filter(t => t.semana === sem);
   const v0 = vidaDo(Object.keys(g.membros).length, n), vida = v0 + vidaExtra(c, v0, doSem, sem, diaRef);
-  const dano = danoDos(doSem).total;
-  return { n, c, doSem, vida, dano, frac: Math.min(1, dano / vida) };
+  const dano = danoDos(doSem, c).total;
+  return { n, c, temporada, doSem, vida, dano, frac: Math.min(1, dano / vida) };
 }
 
 // ---------- envio ----------
@@ -65,7 +65,7 @@ for (const g of grupos.values()) {
   if (!g || passada < semanaDe(g.inicio || dia)) continue;
   if ((g.trofeus || []).some(t => t.semana === passada)) continue;
   const st = estado(g, passada, semana);
-  const t = { semana: passada, id: st.c.id, nome: st.c.nome, vencido: st.dano >= st.vida, dano: Math.min(st.dano, st.vida), vida: st.vida };
+  const t = { semana: passada, id: st.c.id, nome: st.c.nome, temp: st.temporada, vencido: st.dano >= st.vida, dano: Math.min(st.dano, st.vida), vida: st.vida };
   await g.ref.update({ trofeus: FV.arrayUnion(t) });
   console.log(`Troféu ${g.nome}: ${t.nome} ${t.vencido ? 'derrotado' : 'escapou'}`);
 }
@@ -112,11 +112,12 @@ for (const [uid, u] of users) {
   // Domingo a partir das 20h: fechamento da semana.
   if (agora.dow === 7 && minAgora >= 20 * 60 && env.resumo !== semana) {
     const st = estado(g, semana, somaDias(semana, 7));
-    const prox = CHEFOES[(st.n + 1) % CHEFOES.length].nome;
+    const prox = CHEFOES[(st.n + 1) % CHEFOES.length].com;
+    const Cap = x => x[0].toUpperCase() + x.slice(1);
     const venceu = st.dano >= st.vida;
     if (await enviar(uid, {
-      titulo: venceu ? `🏆 Vocês derrotaram o ${st.c.nome}!` : `🏁 Fechamento da semana`,
-      texto: venceu ? `Abre o app: tem baú, troféu e uma mensagem pra você. Segunda vem o ${prox}.` : `O ${st.c.nome} escapou por ${st.vida - st.dano} de vida. Abre o app: tem uma mensagem pra você. Segunda vem o ${prox}.`,
+      titulo: venceu ? `🏆 Vocês derrotaram ${st.c.com}!` : `🏁 Fechamento da semana`,
+      texto: venceu ? `Abre o app: tem baú, troféu e uma mensagem pra você. Segunda vem ${prox}.` : `${Cap(st.c.com)} escapou por ${st.vida - st.dano} de vida. Abre o app: tem uma mensagem pra você. Segunda vem ${prox}.`,
       tag: 'domingo', url: './#inicio'
     })) await u.ref.update({ 'enviado.resumo': semana });
   }
@@ -138,7 +139,7 @@ for (const [uid, u] of users) {
     msg = provocacao(st.c, parado ? 'parado' : 'nao', st.frac, idx, vars);
     if (!msg.join(' ').includes('Alguém do grupo')) break;
   }
-  if (st.dano >= st.vida) msg = ['Fui derrotado... por enquanto 😵', `Mas segunda eu volto, ${u.nome}. Treina hoje para chegar forte na próxima semana.`];
+  if (st.dano >= st.vida) msg = [`Fui derrotad${st.c.gen} ... por enquanto 😵`.replace(' ...', '...'), `Mas segunda eu volto, ${u.nome}. Treina hoje para chegar forte na próxima semana.`];
   console.log(`- ${u.nome}: ${parado ? 'parado' : 'fase ' + (st.frac * 100 | 0) + '%'} → ${msg[0]}`);
   if (await enviar(uid, { titulo: `${st.c.nome}: ${msg[0]}`, texto: msg[1], tag: 'chefao', url: './#rapido' }))
     await u.ref.update({ 'enviado.lembrete': dia });
