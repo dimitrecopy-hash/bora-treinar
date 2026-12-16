@@ -9,7 +9,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import {
   initializeFirestore, persistentLocalCache, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where,
-  onSnapshot, getDocs, writeBatch, increment, serverTimestamp, deleteField
+  onSnapshot, getDocs, writeBatch, increment, serverTimestamp, deleteField, arrayUnion
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 import { CAMPOS, textoDoPdf, extrairCampos, analise } from './bio.js';
@@ -17,7 +17,7 @@ import { monstro, CHEFOES, armaduraDe } from './chefoes.js';
 import { EXERCICIOS, ROTINAS, TRABALHO, DESCANSO, rotinaDoDia, mensagemDomingo, OBJETIVOS } from './conteudo.js';
 import {
   ATIVS, INT, HUMOR, CORES, danoDos, diasEntre, partes, hoje, somaDias, semanaDe, faltamDias, chefaoDa, vidaDo, vidaExtra,
-  calcXp, kcalDe, nivelDe, provocacao, tituloDe, proximoTitulo, HUMOR_BAIXO
+  calcXp, kcalDe, nivelDe, provocacao, tituloDe, proximoTitulo, HUMOR_BAIXO, DIST, ritmo, fmtTempo, fmtDist
 } from './jogo.js';
 
 // Chave pública das notificações (a privada fica só no GitHub, como segredo).
@@ -48,7 +48,7 @@ function confirmar(tit, txt, rotulo = 'Confirmar') {
 // ---------- estado (a "memória" do app enquanto está aberto) ----------
 const S = {
   user: null, perfil: null, grupo: null, membros: {}, treinos: [], medidas: { pesagens: [], calcas: [] },
-  sel: { ativ: 'muscu', min: 30, int: 'media' }, tela: 'carregando', ouvintes: [], salvando: false
+  sel: { ativ: 'muscu', min: 30, seg: null, km: null, int: 'media' }, tela: 'carregando', ouvintes: [], salvando: false
 };
 const desligar = () => { S.ouvintes.forEach(f => f()); S.ouvintes = []; };
 
@@ -170,7 +170,16 @@ function ctxXp() {
 function desenharRegistrar() {
   const s = S.sel;
   $('ativs').innerHTML = ATIVS.map(a => `<button class="ativ ${a.id === s.ativ ? 'on' : ''}" data-a="${a.id}">${a.nome}</button>`).join('');
-  $('tempo').textContent = s.min + ' min';
+  const segT = s.seg || s.min * 60, d = DIST[s.ativ];
+  if (document.activeElement !== $('tempo')) $('tempo').value = fmtTempo(segT);
+  $('tempoDica').textContent = d ? 'Toque no número para digitar o tempo exato, ex.: 27:45' : 'Toque no número para digitar o tempo exato.';
+  $('distBox').classList.toggle('oculto', !d);
+  if (d) {
+    $('distUn').textContent = d.un;
+    const rt = ritmo(s.ativ, s.km, segT), rec = rt && recordeDe(s.ativ);
+    $('ritmoPrev').textContent = !s.km ? 'Coloque a distância para ver seu ritmo.' :
+      `${d.tipo === 'vel' ? 'Velocidade média' : 'Ritmo'}: ${rt.txt}` + (rec && (rt.maior ? rt.v > rec.v : rt.v < rec.v) ? ' · novo recorde! 🏅' : '');
+  }
   document.querySelectorAll('#intens button').forEach(b => b.classList.toggle('on', b.dataset.i === s.int));
   const r = calcXp(s.ativ, s.min, s.int, ctxXp());
   const st = estadoSemana(), livre = st.dd.restanteHoje(S.user.uid, st.dia), dano = Math.min(r.xp, livre);
@@ -196,7 +205,7 @@ function desenharMural() {
     const rs = t.reacoes || {}, minha = rs[S.user.uid];
     const cont = e => Object.values(rs).filter(x => x === e).length;
     return `<div class="post">${avatar(m)}<div>
-      <p><b>${esc(m.nome)}</b> fez ${t.min} min de ${t.rapido ? 'treino rápido em casa' : esc(ativ)} (${INT[t.int]?.nome || ''}) · +${t.xp} XP</p><small>${quando(t)}</small>
+      <p><b>${esc(m.nome)}</b> fez ${t.km ? fmtDist(t.ativ, t.km) + ' de ' : t.min + ' min de '}${t.rapido ? 'treino rápido em casa' : esc(ativ)}${t.km ? ` em ${t.min} min` : ''} (${INT[t.int]?.nome || ''}) · +${t.xp} XP</p><small>${quando(t)}</small>
       <div>${t.voltou ? '<span class="selo">🔁 Voltou pro ringue!</span>' : ''}${t.rapido ? '<span class="selo">⚡ 10 min em casa</span>' : ''}${combos.has(t.dia) ? '<span class="selo">🔥 dia de COMBO</span>' : ''}</div>
       ${fotoOk(t.foto) ? `<img class="fotoTreino" src="${t.foto}" alt="Foto do treino de ${esc(m.nome)}" loading="lazy">` : ''}
       <div class="reac">${['👏', '💪', '🔥'].map(e => `<button data-m="${esc(t.id)}" data-e="${e}" class="${minha === e ? 'on' : ''}" ${t.uid === S.user.uid ? 'disabled' : ''}>${e} ${cont(e)}</button>`).join('')}</div>
@@ -381,6 +390,7 @@ onAuthStateChanged(auth, user => {
   }, erroBanco));
   S.ouvintes.push(onSnapshot(doc(db, 'users', user.uid, 'privado', 'medidas'), snap => {
     S.medidas = { pesagens: [], calcas: [], ...(snap.exists() ? snap.data() : {}) };
+    if ($('topDist').open) desenharDist(); else { const nd = (S.medidas.distancias || []).length; $('rs-dist').textContent = nd ? `${nd} registro${nd > 1 ? 's' : ''}` : ''; }
     if (S.tela === 'perfil') desenhar();
   }, erroBanco));
 });
@@ -480,8 +490,32 @@ $('criarGrupo').onclick = async () => {
 // =====================================================================
 // REGISTRAR TREINO + A PANCADA
 // =====================================================================
-async function salvarTreino() { return registrarTreino({ ativ: S.sel.ativ, min: S.sel.min, int: S.sel.int, foto: S.fotoTreino || '' }); }
-async function registrarTreino({ ativ, min, int, foto = '', rapido = '' }) {
+async function salvarTreino() {
+  const s = S.sel, d = DIST[s.ativ];
+  if (d && $('distIn').value.trim() && !s.km) return aviso(`Confira a distância: use só números, até ${d.max} ${d.un}.`);
+  const r = await registrarTreino({ ativ: s.ativ, min: s.min, int: s.int, foto: S.fotoTreino || '', km: d ? s.km : null, seg: s.seg || s.min * 60 });
+  S.sel.km = null; S.sel.seg = null; $('distIn').value = '';
+  return r;
+}
+// Tempo digitado: "30" (minutos) ou "27:45" (minutos:segundos).
+function lerTempo(v) {
+  v = String(v).trim().replace(',', '.');
+  let seg;
+  if (v.includes(':')) { const [m, ss] = v.split(':'); seg = (+m || 0) * 60 + Math.min(59, +ss || 0); }
+  else seg = Math.round(parseFloat(v) * 60);
+  return seg >= 60 && seg <= 240 * 60 ? seg : null;
+}
+$('tempo').addEventListener('input', () => {
+  const seg = lerTempo($('tempo').value); if (!seg) return;
+  S.sel.seg = seg % 60 ? seg : null; S.sel.min = Math.max(1, Math.round(seg / 60)); desenharRegistrar();
+});
+$('tempo').addEventListener('focus', () => $('tempo').select());
+$('tempo').addEventListener('blur', () => desenharRegistrar());
+$('distIn').addEventListener('input', () => {
+  const d = DIST[S.sel.ativ], v = parseFloat($('distIn').value.replace(',', '.'));
+  S.sel.km = d && v > 0 && v <= d.max ? (d.un === 'm' ? v / 1000 : v) : null; desenharRegistrar();
+});
+async function registrarTreino({ ativ, min, int, foto = '', rapido = '', km = null, seg = null }) {
   if (S.salvando) return; S.salvando = true; $('salvar').disabled = true;
   const st = estadoSemana(), r = calcXp(ativ, min, int, { ...ctxXp(), rapido: !!rapido && min >= 10 }), eu = S.membros[S.user.uid] || {};
   const jaHoje = S.treinos.some(t => t.uid === S.user.uid && t.dia === st.dia);
@@ -492,8 +526,10 @@ async function registrarTreino({ ativ, min, int, foto = '', rapido = '' }) {
     const b = writeBatch(db);
     b.set(doc(collection(db, 'grupos', S.grupo.id, 'treinos')), {
       uid: S.user.uid, nome: S.perfil.nome, ativ, min, int, xp: r.xp, bonus: r.bonus, foto: fotoOk(foto) ? foto : '',
-      rapido, voltou, dia: st.dia, semana: st.semana, reacoes: {}, criadoEm: serverTimestamp()
+      rapido, voltou, dia: st.dia, semana: st.semana, reacoes: {}, criadoEm: serverTimestamp(), ...(km ? { km: +km.toFixed(3) } : {})
     });
+    // Distância e tempo exato ficam também na área privada: é o histórico de evolução, que só a pessoa vê.
+    if (km) b.set(doc(db, 'users', S.user.uid, 'privado', 'medidas'), { distancias: arrayUnion({ d: st.dia, a: ativ, km: +km.toFixed(3), s: seg || min * 60, t: Date.now() }) }, { merge: true });
     b.update(doc(db, 'grupos', S.grupo.id, 'membros', S.user.uid), { ultimoTreino: st.dia, xpTotal: increment(r.xp) });
     const nivelAntes = nivelDe(eu.xpTotal), nivelDepois = nivelDe((eu.xpTotal || 0) + r.xp);
     if (nivelDepois > nivelAntes) setTimeout(() => mostrarNivel(nivelDepois), completa ? 2900 : 1300);
@@ -1060,7 +1096,7 @@ async function apagarMesFotos(m) {
 document.querySelectorAll('.topico').forEach(d => d.addEventListener('toggle', () => {
   if (!d.open) return;
   document.querySelectorAll('.topico[open]').forEach(o => { if (o !== d) o.open = false; });
-  requestAnimationFrame(() => { desenharGrafico(); if (d.dataset.t === 'bio') desenharBio(); if (d.dataset.t === 'fotos') carregarFotos(); d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+  requestAnimationFrame(() => { desenharGrafico(); if (d.dataset.t === 'bio') desenharBio(); if (d.dataset.t === 'fotos') carregarFotos(); if (d.dataset.t === 'dist') desenharDist(); d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
 }));
 
 // ---------- tela de subir de nível ----------
@@ -1089,8 +1125,8 @@ function contar(el, ate) {
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.dataset.ir) return ir(b.dataset.ir);
-  if (b.dataset.a) { S.sel.ativ = b.dataset.a; return desenharRegistrar(); }
-  if (b.dataset.t) { S.sel.min = Math.min(240, Math.max(5, S.sel.min + +b.dataset.t)); return desenharRegistrar(); }
+  if (b.dataset.a) { S.sel.ativ = b.dataset.a; S.sel.km = null; $('distIn').value = ''; return desenharRegistrar(); }
+  if (b.dataset.t) { S.sel.seg = null; S.sel.min = Math.min(240, Math.max(5, Math.round(S.sel.min / 5) * 5 + +b.dataset.t)); return desenharRegistrar(); }
   if (b.dataset.i) { S.sel.int = b.dataset.i; return desenharRegistrar(); }
   if (b.dataset.obj) {
     if (b.closest('#objCad')) { S.obj = b.dataset.obj; document.querySelectorAll('#objCad button').forEach(x => x.classList.toggle('on', x === b)); return; }
@@ -1148,3 +1184,58 @@ document.querySelectorAll('#tema button').forEach(b => b.onclick = () => {
 });
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (temaSalvo() === 'auto') { aplicarTema('auto'); desenhar(); } });
 aplicarTema(temaSalvo());
+
+// =====================================================================
+// DISTÂNCIA E RITMO (privado: users/{uid}/privado/medidas.distancias)
+// =====================================================================
+const DIST_SEL = { ativ: null };
+const distsDe = ativ => (S.medidas.distancias || []).filter(x => x.a === ativ).sort((a, b) => a.t - b.t);
+function recordeDe(ativ) {
+  const l = distsDe(ativ).map(x => ritmo(ativ, x.km, x.s)).filter(Boolean);
+  if (!l.length) return null;
+  return l.reduce((m, r) => (r.maior ? r.v > m.v : r.v < m.v) ? r : m);
+}
+function desenharDist() {
+  const todas = S.medidas.distancias || [];
+  const com = Object.keys(DIST).filter(a => todas.some(x => x.a === a));
+  $('rs-dist').textContent = todas.length ? `${todas.length} registro${todas.length > 1 ? 's' : ''}` : '';
+  if (!com.length) {
+    $('distAtiv').innerHTML = ''; $('distStats').innerHTML = ''; $('distLista').innerHTML = '';
+    $('grafDist').innerHTML = '<text x="50%" y="50%" text-anchor="middle" font-size="14" fill="var(--muted)" font-family="Nunito">Registre uma caminhada, corrida, bike ou natação com a distância</text>';
+    return;
+  }
+  if (!com.includes(DIST_SEL.ativ)) DIST_SEL.ativ = [...todas].sort((x, y) => x.t - y.t).pop().a;
+  const a = DIST_SEL.ativ, nomeA = id => ATIVS.find(x => x.id === id)?.nome || id;
+  $('distAtiv').style.gridTemplateColumns = `repeat(${com.length},minmax(0,1fr))`;
+  $('distAtiv').innerHTML = com.map(id => `<button data-da="${id}" class="${id === a ? 'on' : ''}">${nomeA(id)}</button>`).join('');
+  $('distAtiv').querySelectorAll('button').forEach(b => b.onclick = () => { DIST_SEL.ativ = b.dataset.da; desenharDist(); });
+  const l = distsDe(a), rt = l.map(x => ritmo(a, x.km, x.s)), rec = recordeDe(a), ult = rt[rt.length - 1];
+  const mes = hoje().slice(0, 7), kmMes = l.filter(x => x.d.startsWith(mes)).reduce((t, x) => t + x.km, 0), kmTot = l.reduce((t, x) => t + x.km, 0);
+  const vel = DIST[a].tipo === 'vel';
+  $('distStats').innerHTML = `<div><b>${ult.txt}</b><span>${vel ? 'velocidade' : 'ritmo'} da última</span></div><div><b>${rec.txt}</b><span>seu recorde 🏅</span></div>` +
+    `<div><b>${fmtDist(a, kmMes)}</b><span>neste mês</span></div><div><b>${fmtDist(a, kmTot)}</b><span>no total (${l.length}×)</span></div>`;
+  desenharGrafDist(a, l, rt);
+  $('distLista').innerHTML = '<h3 class="fotoTit">Últimos</h3>' + l.slice(-8).reverse().map((x, i, arr) => {
+    const r = ritmo(a, x.km, x.s), eRec = r.v === rec.v;
+    return `<div class="distItem"><span>${x.d.slice(8)}/${x.d.slice(5, 7)} · <b>${fmtDist(a, x.km)}</b> em ${fmtTempo(x.s)} min</span><span class="${eRec ? 'rec' : ''}">${r.txt}${eRec ? ' 🏅' : ''}</span></div>`;
+  }).join('');
+}
+function desenharGrafDist(a, l, rt) {
+  const s = $('grafDist'), W = s.clientWidth, H = s.clientHeight;
+  if (!W) return;
+  const pts = rt.slice(-12), lst = l.slice(-12);
+  if (pts.length < 2) {
+    s.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" font-size="14" fill="var(--muted)" font-family="Nunito">O gráfico aparece a partir do 2º registro</text>`;
+    return;
+  }
+  const vs = pts.map(r => r.v), maior = pts[0].maior, pad = 24;
+  let lo = Math.min(...vs), hi = Math.max(...vs); const folga = (hi - lo) * .15 || hi * .05; lo -= folga; hi += folga;
+  // Para cima = melhor: no pace (menor é melhor) o eixo é invertido.
+  const x = i => pad + i * (W - pad * 2) / (pts.length - 1), y = v => maior ? pad + (hi - v) * (H - pad * 2) / (hi - lo) : pad + (v - lo) * (H - pad * 2) / (hi - lo);
+  const prim = vs[0], ultv = vs[vs.length - 1], melhorou = maior ? ultv > prim : ultv < prim;
+  s.innerHTML = `<polyline points="${vs.map((v, i) => x(i) + ',' + y(v)).join(' ')}" fill="none" stroke="#2b59ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>` +
+    vs.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="5" fill="#2b59ff"/><text x="${x(i)}" y="${H - 6}" text-anchor="middle" font-size="10" fill="var(--muted)" font-family="Nunito">${fmtDist(a, lst[i].km).replace(' km', 'k').replace(' m', 'm')}</text>`).join('') +
+    `<text x="${pad}" y="16" font-size="13" fill="var(--muted)" font-family="Nunito">para cima = mais rápido</text>` +
+    `<text x="${W - pad}" y="16" font-size="13" text-anchor="end" fill="${melhorou ? 'var(--ok)' : 'var(--muted)'}" font-family="Nunito" font-weight="700">${melhorou ? '↗ evoluindo' : '→ siga firme'}</text>`;
+}
+new ResizeObserver(() => { if ($('topDist').open) desenharDist(); }).observe($('grafDist'));

@@ -403,6 +403,22 @@ nav button.mais{gap:3px;font:900 11px Nunito;color:var(--acc)}
 .ficha .bloco b{display:block;font:900 13px Nunito;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:2px}
 .ficha .palco2{background:radial-gradient(120% 90% at 50% 0%,#3d3480 0%,#25224a 55%,#1c1a36 100%);border-radius:18px;padding:8px}
 .nivelup .titulo{font:900 18px Nunito;color:var(--xp);margin-top:4px}
+
+/* ---------- distância e ritmo ---------- */
+.tempoBox{display:flex;align-items:baseline;justify-content:center;gap:6px}
+.tempoIn{width:120px;border:0;background:none;text-align:right;font:900 40px Nunito;color:var(--ink);padding:0;border-bottom:2px dashed var(--line)}
+.tempoIn:focus{outline:none;border-bottom-color:var(--acc)}
+.tempoBox small{font:800 20px Nunito;color:var(--muted)}
+.distRow{display:flex;align-items:center;gap:8px}
+.distRow input{flex:1;min-height:52px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:800 22px Nunito;padding:0 14px}
+.distRow input:focus{outline:none;border-color:#2b59ff}
+.distRow span{font:800 18px Nunito;color:var(--muted);min-width:32px}
+.ritmoPrev{margin:8px 0 0;font:800 15px Nunito;color:#2b59ff;min-height:20px}
+.distStats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.distStats div{background:var(--zone);border-radius:14px;padding:10px 12px}
+.distStats b{display:block;font:900 20px Nunito}.distStats span{font-size:12px;color:var(--muted);font-weight:700}
+.distItem{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.distItem b{font-weight:800}.distItem .rec{color:var(--ok);font-weight:900}
 </style>
 </head>
 <body>
@@ -531,8 +547,14 @@ nav button.mais{gap:3px;font:900 11px Nunito;color:var(--acc)}
     <span class="lbl">Quanto tempo?</span>
     <div class="tempo">
       <button data-t="-5" aria-label="Menos 5 minutos">−</button>
-      <output id="tempo"></output>
+      <span class="tempoBox"><input id="tempo" class="tempoIn" inputmode="decimal" autocomplete="off" aria-label="Tempo em minutos (ou minutos:segundos)"><small>min</small></span>
       <button data-t="5" aria-label="Mais 5 minutos">+</button>
+    </div>
+    <p class="mini" id="tempoDica" style="text-align:center;margin:4px 0 0">Toque no número para digitar o tempo exato.</p>
+    <div id="distBox" class="oculto">
+      <span class="lbl">Distância (opcional)</span>
+      <div class="distRow"><input id="distIn" inputmode="decimal" autocomplete="off" placeholder="0"><span id="distUn">km</span></div>
+      <p class="ritmoPrev" id="ritmoPrev"></p>
     </div>
     <span class="lbl">Como foi?</span>
     <div class="seg" id="intens"><button data-i="leve">Leve</button><button data-i="media">Médio</button><button data-i="puxada">Puxado</button></div>
@@ -583,6 +605,13 @@ nav button.mais{gap:3px;font:900 11px Nunito;color:var(--acc)}
       <div class="fig"><svg id="graf"></svg></div>
       <div class="linha"><span>Pesagem desta semana (kg)</span><input type="text" id="peso" placeholder="78,4" inputmode="decimal"></div>
       <button class="btn sec" id="pesar">Registrar pesagem (+20 XP)</button>
+</div></details>
+      <details class="topico" data-t="dist" id="topDist"><summary><span class="ti"><span class="ico" style="background:color-mix(in srgb,#2b59ff 14%,transparent);color:#2b59ff"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19c4 0 4-6 8-6s4 6 8 6"/><path d="M4 5h4M10 5h4M16 5h4"/></svg></span>Distância e ritmo</span><span class="rs" id="rs-dist"></span></summary><div class="ct">
+      <p class="sub">Quando você registra caminhada, corrida, bike ou natação com a distância, o app calcula o ritmo e guarda aqui. Só você vê.</p>
+      <div class="seg" id="distAtiv" style="margin-top:10px"></div>
+      <div class="distStats" id="distStats"></div>
+      <div class="fig"><svg id="grafDist" role="img" aria-label="Evolução do ritmo"></svg></div>
+      <div id="distLista"></div>
 </div></details>
       <details class="topico" data-t="calca"><summary><span class="ti"><span class="ico" style="background:color-mix(in srgb,#2b59ff 14%,transparent);color:#2b59ff"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l1 18h-5l-2-11-2 11H5z"/></svg></span>Numeração da calça</span><span class="rs" id="rs-calca"></span></summary><div class="ct">
       <p class="sub">Uma vez por mês, com a mesma calça de referência. Muitas vezes a calça mostra o progresso antes da balança. Só você vê.</p>

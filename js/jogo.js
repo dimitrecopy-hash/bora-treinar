@@ -9,6 +9,22 @@ export const ATIVS = [
   { id: 'natacao', nome: 'Natação', met: 7.0 }, { id: 'alonga', nome: 'Alongamento / ioga', met: 2.5 },
   { id: 'esporte', nome: 'Esporte coletivo', met: 7.0 }, { id: 'outro', nome: 'Outro', met: 4.0 }
 ];
+// Atividades com distância: a pessoa informa a distância e o app calcula o ritmo.
+// Natação é digitada em metros (como se fala na piscina); bike mostra velocidade (km/h), que é o usual.
+export const DIST = {
+  caminhada: { un: 'km', tipo: 'pace', max: 80 }, corrida: { un: 'km', tipo: 'pace', max: 100 },
+  natacao: { un: 'm', tipo: 'pace100', max: 10000 }, bike: { un: 'km', tipo: 'vel', max: 300 }
+};
+const mmss = seg => { let m = Math.floor(seg / 60), s = Math.round(seg % 60); if (s === 60) { m++; s = 0; } return `${m}:${String(s).padStart(2, '0')}`; };
+export const fmtTempo = seg => seg % 60 ? mmss(seg) : String(seg / 60);
+// km sempre em quilômetros; seg = tempo total em segundos. Retorna { v, txt, maior } (maior = número maior é melhor).
+export function ritmo(ativ, km, seg) {
+  const d = DIST[ativ]; if (!d || !(km > 0) || !(seg > 0)) return null;
+  if (d.tipo === 'vel') { const v = km / (seg / 3600); return { v, txt: v.toFixed(1).replace('.', ',') + ' km/h', maior: true }; }
+  const por = d.tipo === 'pace100' ? seg / (km * 10) : seg / km;
+  return { v: por, txt: mmss(por) + (d.tipo === 'pace100' ? ' /100 m' : ' /km'), maior: false };
+}
+export const fmtDist = (ativ, km) => DIST[ativ]?.un === 'm' ? `${Math.round(km * 1000)} m` : `${String(+km.toFixed(2)).replace('.', ',')} km`;
 export const INT = { leve: { xp: 1.2, met: 0.8, nome: 'leve' }, media: { xp: 1.5, met: 1, nome: 'médio' }, puxada: { xp: 2, met: 1.2, nome: 'puxado' } };
 export const HUMOR = [['👑','Majestade'],['😄','Animado'],['🔥','Pegando fogo'],['💪','Forte'],['🚀','Foguete'],['🍉','Leve'],['🍌','Mais ou menos'],['😴','Com sono'],['🌧️','Desanimado'],['🤕','Dolorido']];
 export const CORES = ['#ff4d2e', '#2b59ff', '#16a34a', '#c026d3', '#ea8a00', '#0891b2', '#e11d48', '#65a30d'];
